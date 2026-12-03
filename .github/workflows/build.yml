@@ -56,6 +56,7 @@ jobs:
       - name: Package zip
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path windows/RecessWin/publish/* `
             -DestinationPath "dist/Recess-${{ github.ref_name }}-windows.zip"
 
