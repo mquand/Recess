@@ -113,6 +113,10 @@ dotnet publish -c Release -r win-x64 --self-contained
 - **Push tag `v*`**: build `Recess.app` → `.zip` + `.dmg` (macos-15) và
   `RecessWin.exe` self-contained → `.zip` (windows-latest), rồi publish
   **GitHub Release** kèm tất cả file.
+- **Push lên `main`**: `auto-tag.yml` đọc `<Version>` trong
+  `windows/RecessWin/RecessWin.csproj`. Nếu tag `vX.Y.Z` tương ứng chưa có,
+  workflow tạo và push tag rồi gọi workflow build/release. Muốn ra bản mới
+  chỉ cần tăng `<Version>` và push lên `main`.
 - **Chạy tay**: tab Actions → "Build & Release" → Run workflow
   (chỉ upload artifact, không tạo release).
 

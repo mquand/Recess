@@ -1,0 +1,66 @@
+name: Auto Tag
+
+# Mỗi lần push lên main: nếu <Version> trong csproj chưa có tag tương ứng thì
+# tạo tag vX.Y.Z và chạy build.yml trên tag đó để build + publish release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # tạo và push tag
+  actions: write    # gọi gh workflow run
+
+# Không cho 2 lần chạy chồng nhau (tránh tạo trùng tag)
+concurrency:
+  group: auto-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Đọc version từ csproj
+        id: version
+        run: |
+          VERSION=$(grep -oP '(?<=<Version>)[^<]+' windows/RecessWin/RecessWin.csproj | head -1)
+          if [ -z "$VERSION" ]; then
+            echo "Không tìm thấy <Version> trong csproj"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Tạo tag nếu chưa có
+        id: tag
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG đã tồn tại — bỏ qua"
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git tag "$TAG"
+          if ! git push origin "$TAG"; then
+            # có thể run khác vừa tạo tag cùng lúc
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+              echo "Tag $TAG vừa được tạo bởi run khác — bỏ qua"
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            exit 1
+          fi
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+      # Tag push bằng GITHUB_TOKEN không tự trigger workflow khác,
+      # nên phải gọi build.yml thủ công trên ref của tag.
+      - name: Chạy build + release trên tag mới
+        if: steps.tag.outputs.created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref "${{ steps.version.outputs.tag }}"

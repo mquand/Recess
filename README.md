@@ -114,6 +114,10 @@ dotnet publish -c Release -r win-x64 --self-contained
 - **Push tag `v*`**: builds `Recess.app` → `.zip` + `.dmg` (macos-15) and a
   self-contained `RecessWin.exe` → `.zip` (windows-latest), then publishes
   a **GitHub Release** with all assets.
+- **Push to `main`**: `auto-tag.yml` reads `<Version>` from
+  `windows/RecessWin/RecessWin.csproj`. If the matching `vX.Y.Z` tag does not
+  exist yet, it creates and pushes the tag, then dispatches the build/release
+  workflow. To ship a release, bump `<Version>` and push to `main`.
 - **Manual run**: Actions → "Build & Release" → Run workflow (artifacts only).
 
 ## License
