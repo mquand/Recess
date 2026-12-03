@@ -111,7 +111,7 @@ final class NotchPill: NSObject {
 
     private let engine: ReminderEngine
     private var panel: NSPanel!
-    private var hosting: NSHostingController<NotchPillView>!
+    private var hosting: NSHostingView<NotchPillView>!
     private var alertKind: ReminderKind?
     private var hideWork: DispatchWorkItem?
     private var metrics: IslandMetrics?
@@ -176,11 +176,13 @@ final class NotchPill: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary,
                                     .ignoresCycle, .fullScreenAuxiliary]
 
-        hosting = NSHostingController(rootView: makeRootView())
-        // Không để NSHostingController tự đổi kích thước window — nếu không
-        // panel sẽ bị kéo rộng bằng cả màn hình.
-        hosting.sizingOptions = []
-        panel.contentViewController = hosting
+        // Dùng NSHostingView thay vì NSHostingController: controller tự kéo
+        // window rộng bằng cả màn hình vì SwiftUI view dùng maxWidth .infinity.
+        let host = NSHostingView(rootView: makeRootView())
+        host.frame = NSRect(origin: .zero, size: collapsedSize)
+        host.autoresizingMask = [.width, .height]
+        panel.contentView = host
+        hosting = host
 
         // click vào pill -> mở dashboard
         let click = NSClickGestureRecognizer(target: self, action: #selector(pillClicked))

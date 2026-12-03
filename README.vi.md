@@ -66,7 +66,7 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.3
+./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.4
 open build/Recess.app
 ```
 

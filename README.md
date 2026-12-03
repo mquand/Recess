@@ -69,7 +69,7 @@ Grab the latest build from [Releases](../../releases):
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.3
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.4
 open build/Recess.app
 ```
 
