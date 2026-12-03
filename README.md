@@ -1,116 +1,130 @@
 # Recess
 
-App nhắc chăm sóc sức khỏe cho dân văn phòng / lập trình viên — chạy nền trên
-menu bar (macOS) hoặc system tray + pill (Windows). Miễn phí, open source,
-không cần tài khoản, không telemetry.
+**Take a break. Your body will thank you.**
 
-## Tính năng
+Recess is a free, open-source break reminder for people who live at a desk —
+developers, designers, writers, anyone who spends hours in front of a screen.
+It runs quietly in the background and nudges you to rest your eyes, drink
+water, stand up, eat lunch, and actually clock out at the end of the day.
 
-- **Nghỉ mắt** theo chu kỳ (mặc định 20 phút — quy tắc 20-20-20)
-- **Uống nước** theo chu kỳ (mặc định 45 phút)
-- **Đứng dậy / đi bộ** theo chu kỳ (mặc định 60 phút)
-- **Ăn trưa** — theo giờ cố định (mặc định 12:00)
-- **Hết giờ làm** — theo giờ cố định (mặc định 18:00)
-- Tự **tạm dừng khi idle** (không phá flow khi bạn đang AFK)
-- Mỗi nhắc có: **Đã làm / Snooze / Bỏ qua**
-- **Dashboard** thống kê trong ngày: số lần nhắc, ly nước, thời gian ngồi
-- Cài đặt lưu JSON local
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/Windows-10%2F11-0078D6?logo=windows" alt="Windows">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
+</p>
 
-## Tải về
+🇻🇳 [Bản tiếng Việt](README.vi.md)
 
-Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
+## Why
 
-| File | Nền tảng |
+Long hours at the keyboard are hard on the body: eye strain from screens,
+dehydration, stiff necks and wrists, skipped lunches, and work that bleeds
+into the evening. The 20-20-20 rule, regular hydration, and micro-breaks
+genuinely help — but remembering them while deep in flow is hard. Recess
+handles the remembering.
+
+## Features
+
+- **Eye breaks** on a schedule (default every 20 min — the 20-20-20 rule)
+- **Water reminders** (default every 45 min)
+- **Stand up / walk breaks** (default every 60 min)
+- **Lunch reminder** at a fixed time you choose (default 12:00)
+- **End-of-day reminder** to wrap up and log off (default 18:00)
+- **Idle-aware**: automatically pauses when you're away so it never nags
+- Every reminder has **Done / Snooze / Skip**
+- **Daily dashboard**: reminders fired, water glasses, sitting time
+- Settings stored locally as JSON — no account, no telemetry, no tracking
+- **Update check**: notifies you when a new release is out
+
+## The "Dynamic Island" pill
+
+Both versions show a small black pill at the **top-center of the screen** —
+the macOS version hugs the camera notch area, the Windows version simulates
+it with a borderless always-on-top window. It displays a live countdown to
+your next break; when a reminder fires it expands into an action panel.
+
+## Download
+
+Grab the latest build from [Releases](../../releases):
+
+| File | Platform |
 |---|---|
 | `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 14+ (Apple Silicon & Intel) |
-| `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained — giải nén chạy luôn |
+| `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
-**macOS lần đầu mở**: app chưa ký (không có Apple Developer account) nên
-Gatekeeper sẽ cảnh báo. Cách mở:
+**macOS first launch** — the app is unsigned, so Gatekeeper will warn you:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Recess.app
 ```
 
-hoặc right-click → Open.
+or right-click → Open.
 
-## Giao diện
+## Build from source
 
-### macOS
-
-- **Menu bar**: icon 🚶 + countdown tới nhắc kế tiếp. Click mở popover
-  với danh sách nhắc, toggle bật/tắt từng loại, nút Tạm dừng.
-- **Pill cạnh notch** (giả Dynamic Island): thanh đen nhỏ top-center màn
-  hình hiển thị countdown; khi đến giờ nhắc nó nở rộng thành panel có
-  nút action. Tắt/bật trong Dashboard. Mac không notch vẫn hiển thị
-  pill giả ở cùng vị trí.
-- **Dashboard**: nút "Bảng điều khiển…" trong popover — stats hôm nay
-  + chỉnh sửa toàn bộ lịch nhắc và hành vi.
-
-Dữ liệu: `~/Library/Application Support/Recess/{settings,stats}.json`
-
-### Windows
-
-- **System tray**: icon + tooltip countdown; chuột phải có menu
-  Bảng điều khiển / Tạm dừng / Thoát.
-- **Pill Dynamic Island**: cửa sổ đen trong suốt, always-on-top,
-  top-center màn hình. Idle hiển thị countdown; đến giờ nhắc tự nở
-  rộng thành panel action. Click pill mở dashboard.
-- **Dashboard**: stats hôm nay + chỉnh sửa toàn bộ lịch nhắc và hành vi.
-
-Dữ liệu: `%LocalAppData%\Recess\{settings,stats}.json`
-
-## Build từ source
-
-### macOS — không cần Xcode, chỉ cần Command Line Tools
+### macOS — no Xcode needed, just Command Line Tools
 
 ```bash
 cd macos
-./scripts/build-app.sh          # thêm tham số version nếu muốn: ./scripts/build-app.sh 0.2.0
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.0
 open build/Recess.app
 ```
 
-Script dùng `swiftc` trực tiếp, đóng gói `.app` + `Info.plist`
-(`LSUIElement` → chạy nền, không hiện Dock icon). Nếu có Xcode đầy đủ
-có thể dùng `swift build -c release` (Package.swift kèm sẵn).
+The script compiles with `swiftc` directly and bundles a proper `.app`
+(`LSUIElement` → background agent, no Dock icon). With full Xcode you can
+also use `swift build -c release`.
 
-### Windows — cần .NET 8 SDK
+### Windows — .NET 8 SDK required
 
 ```powershell
 cd windows/RecessWin
 dotnet build -c Release
 dotnet run -c Release
-# hoặc publish self-contained:
+# or publish self-contained:
 dotnet publish -c Release -r win-x64 --self-contained
 ```
 
-## CI / Release
+## How it works
 
-Workflow `.github/workflows/build.yml` chạy trên GitHub Actions:
+```
+┌─────────────┐   1s tick    ┌──────────────┐   fire    ┌─────────────┐
+│  Reminder   │─────────────▶│    Engine    │──────────▶│  Pill/Tray  │
+│   Engine    │              │ (schedule +  │           │  + Popover  │
+│             │◀─────────────│  idle detect)│◀──────────│  + Dashboard│
+└─────────────┘   UI state   └──────────────┘  actions  └─────────────┘
+```
 
-- **Push tag `v*`** (vd `git tag v0.2.0 && git push origin v0.2.0`):
-  - `build-macos` (macos-15): `swiftc` → `Recess.app` → `.zip` + `.dmg`
-  - `build-windows` (windows-latest): `dotnet publish` self-contained → `.zip`
-  - `release`: gộp artifacts → tạo/cập nhật **GitHub Release** kèm cả 2 file
-- **Chạy tay**: tab Actions → "Build & Release" → Run workflow
-  (chỉ upload artifact, không tạo release vì không phải tag).
-
-## Kiến trúc
+- **Engine**: one timer tick per second; per-reminder next-fire timestamps,
+  snooze/skip logic, idle detection, daily stats.
+- **UI**: menu bar item + popover + notch pill + dashboard (macOS);
+  tray icon + topmost pill + dashboard (Windows).
+- **Storage**: plain JSON in per-OS app-data folders.
 
 | | macOS | Windows |
 |---|---|---|
-| UI chính | Menu bar (`NSStatusItem`) + `NSPopover` SwiftUI | System tray (`NotifyIcon`) + WPF |
-| "Dynamic Island" | `NSPanel` borderless top-center, canh vùng notch | `Window` borderless `TopMost` top-center |
+| UI shell | `NSStatusItem` + `NSPopover` (SwiftUI) | `NotifyIcon` + WPF |
+| Island pill | `NSPanel` borderless, top-center | `Window` `TopMost`, top-center |
 | Idle detect | `CGEventSource.secondsSinceLastEventType` | `GetLastInputInfo` P/Invoke |
-| Engine | `Timer` 1s + lịch `Date` per-kind | `DispatcherTimer` 1s + `DateTime?` per-kind |
-| Lưu trữ | JSON trong `~/Library/Application Support/Recess` | JSON trong `%LocalAppData%\Recess` |
 | Stack | Swift + AppKit/SwiftUI | C# WPF + WinForms NotifyIcon |
 
-## Giới hạn hiện tại (v0.1.x)
+## CI / Release
 
-- macOS: alert hiện qua pill/popover + tiếng chuông; chưa dùng
-  `UNUserNotificationCenter` (cần bundle + quyền thông báo).
-- Windows: `ShowPill` chỉ áp dụng lúc khởi động; đổi trong dashboard
-  cần restart app để ẩn/hiện pill.
-- Chưa có: tùy chọn âm thanh, fullscreen break overlay bắt buộc nghỉ,
-  thống kê dài hạn (tuần/tháng), sync đa thiết bị.
+`.github/workflows/build.yml` on GitHub Actions:
+
+- **Push tag `v*`**: builds `Recess.app` → `.zip` + `.dmg` (macos-15) and a
+  self-contained `RecessWin.exe` → `.zip` (windows-latest), then publishes
+  a **GitHub Release** with all assets.
+- **Manual run**: Actions → "Build & Release" → Run workflow (artifacts only).
+
+## Roadmap / limitations (v0.1.x)
+
+- [ ] Native OS notifications (UNUserNotificationCenter / Windows toast)
+- [ ] Fullscreen break overlay (forced pause like Stretchly)
+- [ ] Custom sound per reminder type
+- [ ] Long-term stats (weekly/monthly charts)
+- [ ] True auto-update (Sparkle on macOS, Velopack/Squirrel on Windows)
+- [ ] Settings sync across devices
+
+## License
+
+MIT

@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pill = NotchPill(engine: engine)
         dashboard = DashboardWindow(engine: engine)
 
+        UpdateChecker.check()
+
         // currentActiveSpace thay đổi (kéo window fullscreen...) — bỏ qua, đủ dùng
         NSApp.setActivationPolicy(.accessory)
     }

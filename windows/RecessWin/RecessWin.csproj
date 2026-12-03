@@ -11,6 +11,7 @@
     <RootNamespace>RecessWin</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon></ApplicationIcon>
+    <Version>0.1.0</Version>
   </PropertyGroup>
 
 </Project>

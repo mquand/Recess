@@ -29,6 +29,26 @@ public partial class App : System.Windows.Application
 
         BuildTray();
         _svc.Changed += UpdateTrayTooltip;
+
+        // check update bất đồng bộ — có bản mới thì balloon tip trên tray
+        _ = CheckUpdateAsync();
+    }
+
+    private async Task CheckUpdateAsync()
+    {
+        // version lấy từ csproj <Version> — cập nhật mỗi lần release
+        var current = System.Reflection.Assembly.GetExecutingAssembly()
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion ?? "0.1.0";
+        var update = await UpdateChecker.CheckAsync(current);
+        if (update == null || _tray == null) return;
+        _tray.ShowBalloonTip(5000, "Recess có bản mới",
+            $"v{update.Value.Version} đã phát hành — click để mở trang tải.",
+            System.Windows.Forms.ToolTipIcon.Info);
+        _tray.BalloonTipClicked += (_, _) =>
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            { FileName = update.Value.Url, UseShellExecute = true });
     }
 
     private void BuildTray()
