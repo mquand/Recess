@@ -51,7 +51,7 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 | `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 13+ (Apple Silicon & Intel) |
 | `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
-**macOS lần đầu mở**: app chưa ký nên Gatekeeper sẽ cảnh báo:
+**macOS lần đầu mở**: app đã ký ad-hoc nhưng chưa notarize nên Gatekeeper sẽ cảnh báo:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Recess.app
@@ -65,7 +65,7 @@ hoặc right-click → Open.
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.1
+./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.2
 open build/Recess.app
 ```
 

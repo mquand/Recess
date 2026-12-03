@@ -52,7 +52,7 @@ Grab the latest build from [Releases](../../releases):
 | `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 13+ (Apple Silicon & Intel) |
 | `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
-**macOS first launch** — the app is unsigned, so Gatekeeper will warn you:
+**macOS first launch** — the app is ad-hoc signed but not notarized, so Gatekeeper will warn you:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Recess.app
@@ -66,7 +66,7 @@ or right-click → Open.
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.1
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.2
 open build/Recess.app
 ```
 
