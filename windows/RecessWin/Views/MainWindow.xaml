@@ -1,0 +1,194 @@
+<Window x:Class="RecessWin.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Recess — Bảng điều khiển" Width="600" Height="640"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <Style x:Key="RowBorder" TargetType="Border">
+            <Setter Property="Background" Value="#0DFFFFFF"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+    </Window.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+
+            <!-- Stats hôm nay -->
+            <TextBlock Text="Hôm nay" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
+            <UniformGrid Columns="3" Margin="0,0,0,20">
+                <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10" Margin="4">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="👁" FontSize="20" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="StatEye" Text="0" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Nghỉ mắt" FontSize="11" Foreground="#999"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10" Margin="4">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="💧" FontSize="20" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="StatWater" Text="0 ly" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Uống nước" FontSize="11" Foreground="#999"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10" Margin="4">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="🚶" FontSize="20" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="StatMove" Text="0" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Đứng dậy" FontSize="11" Foreground="#999"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10" Margin="4">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="🍽" FontSize="20" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="StatLunch" Text="0" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Ăn trưa" FontSize="11" Foreground="#999"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10" Margin="4">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="🪑" FontSize="20" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="StatSit" Text="0 phút" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Thời gian ngồi" FontSize="11" Foreground="#999"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="#1AFFFFFF" CornerRadius="10" Padding="10" Margin="4">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="🔔" FontSize="20" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="StatTotal" Text="0" FontSize="18" FontWeight="Bold"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock Text="Tổng nhắc" FontSize="11" Foreground="#999"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Lịch nhắc -->
+            <TextBlock Text="Lịch nhắc" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+            <StackPanel>
+                <!-- Eye -->
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/><ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="👁" FontSize="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="Nghỉ mắt" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <CheckBox x:Name="EnEye" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Mỗi" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="IntEye" Text="20" Width="45" Padding="3,2"/>
+                            <TextBlock Text="phút" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <!-- Water -->
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/><ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="💧" FontSize="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="Uống nước" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <CheckBox x:Name="EnWater" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Mỗi" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="IntWater" Text="45" Width="45" Padding="3,2"/>
+                            <TextBlock Text="phút" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <!-- Move -->
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/><ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="🚶" FontSize="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="Đứng dậy / Đi bộ" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <CheckBox x:Name="EnMove" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Mỗi" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="IntMove" Text="60" Width="45" Padding="3,2"/>
+                            <TextBlock Text="phút" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <!-- Lunch -->
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/><ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="🍽" FontSize="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="Ăn trưa" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <CheckBox x:Name="EnLunch" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Lúc" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="TimeLunch" Text="12:00" Width="55" Padding="3,2"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <!-- EndOfDay -->
+                <Border Style="{StaticResource RowBorder}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/><ColumnDefinition Width="140"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="🌙" FontSize="16" VerticalAlignment="Center"/>
+                        <TextBlock Text="Hết giờ làm" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <CheckBox x:Name="EnEnd" IsChecked="True" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBlock Text="Lúc" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                            <TextBox x:Name="TimeEnd" Text="18:00" Width="55" Padding="3,2"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Hành vi -->
+            <TextBlock Text="Hành vi" FontSize="16" FontWeight="Bold" Margin="0,20,0,10"/>
+            <StackPanel>
+                <CheckBox x:Name="PauseIdle" Content="Tự tạm dừng khi idle" IsChecked="True"
+                          Margin="0,4"/>
+                <StackPanel Orientation="Horizontal" Margin="0,4">
+                    <TextBlock Text="Ngưỡng idle (giây):" VerticalAlignment="Center"/>
+                    <TextBox x:Name="IdleSec" Text="300" Width="60" Padding="3,2" Margin="8,0"/>
+                </StackPanel>
+                <CheckBox x:Name="ShowPill" Content="Hiện pill Dynamic Island trên cùng màn hình"
+                          IsChecked="True" Margin="0,4"/>
+                <StackPanel Orientation="Horizontal" Margin="0,4">
+                    <TextBlock Text="Snooze mặc định (phút):" VerticalAlignment="Center"/>
+                    <TextBox x:Name="SnoozeMin" Text="5" Width="50" Padding="3,2" Margin="8,0"/>
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
+                <Button Content="Lưu cài đặt" Padding="16,6" Click="Save_Click"/>
+                <Button Content="Tạm dừng / Tiếp tục" Padding="16,6" Margin="10,0,0,0"
+                        Click="Pause_Click"/>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</Window>

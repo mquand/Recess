@@ -1,0 +1,91 @@
+name: Build & Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  # ---------- macOS: Recess.app (zip + dmg) ----------
+  build-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Recess.app
+        run: bash macos/scripts/build-app.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Package zip + dmg
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent macos/build/Recess.app "dist/Recess-${GITHUB_REF_NAME}-macos.zip"
+          mkdir -p macos/build/dmg
+          cp -R macos/build/Recess.app macos/build/dmg/
+          ln -s /Applications macos/build/dmg/Applications
+          hdiutil create \
+            -volname "Recess" \
+            -srcfolder macos/build/dmg \
+            -ov -format UDZO \
+            "dist/Recess-${GITHUB_REF_NAME}-macos.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recess-macos
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------- Windows: RecessWin.exe (zip self-contained) ----------
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish RecessWin (win-x64 self-contained)
+        run: |
+          dotnet publish windows/RecessWin/RecessWin.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -o windows/RecessWin/publish
+
+      - name: Package zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path windows/RecessWin/publish/* `
+            -DestinationPath "dist/Recess-${{ github.ref_name }}-windows.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recess-windows
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------- GitHub Release khi push tag v* ----------
+  release:
+    needs: [build-macos, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: recess-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* \
+              --title "Recess ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --latest
+          fi

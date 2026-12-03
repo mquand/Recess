@@ -1,0 +1,8 @@
+# build outputs
+macos/build/
+macos/.build/
+windows/RecessWin/bin/
+windows/RecessWin/obj/
+windows/RecessWin/publish/
+dist/
+.DS_Store

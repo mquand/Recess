@@ -1,0 +1,80 @@
+using System.Drawing;
+using System.Windows;
+using RecessWin.Models;
+using RecessWin.Services;
+using RecessWin.Views;
+
+namespace RecessWin;
+
+public partial class App : Application
+{
+    private ReminderService? _svc;
+    private PillWindow? _pill;
+    private MainWindow? _main;
+    private System.Windows.Forms.NotifyIcon? _tray;
+    private System.Windows.Forms.ToolStripMenuItem? _pauseItem;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        _svc = new ReminderService();
+        _main = new MainWindow(_svc);   // không Show -> chạy nền
+
+        if (_svc.Settings.ShowPill)
+        {
+            _pill = new PillWindow(_svc) { DashboardRequested = () => _main?.ShowDashboard() };
+            _pill.Show();
+        }
+
+        BuildTray();
+        _svc.Changed += UpdateTrayTooltip;
+    }
+
+    private void BuildTray()
+    {
+        _tray = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = SystemIcons.Application,
+            Text = "Recess",
+            Visible = true
+        };
+
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Bảng điều khiển", null, (_, _) => _main?.ShowDashboard());
+        _pauseItem = new System.Windows.Forms.ToolStripMenuItem("Tạm dừng", null,
+            (_, _) => TogglePause());
+        menu.Items.Add(_pauseItem);
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Thoát", null, (_, _) => Shutdown());
+
+        _tray.ContextMenuStrip = menu;
+        _tray.DoubleClick += (_, _) => _main?.ShowDashboard();
+    }
+
+    private void TogglePause()
+    {
+        _svc?.TogglePause();
+        if (_pauseItem != null)
+            _pauseItem.Text = _svc?.IsPaused == true ? "Tiếp tục" : "Tạm dừng";
+    }
+
+    private void UpdateTrayTooltip()
+    {
+        if (_tray == null || _svc == null) return;
+        var next = _svc.NextUpcoming();
+        _tray.Text = _svc.IsPaused ? "Recess — Tạm dừng"
+            : next.HasValue
+                ? $"Recess — {next.Value.Kind.Title()} sau {ReminderService.Countdown(next.Value.At)}"
+                : "Recess";
+        if (_pauseItem != null)
+            _pauseItem.Text = _svc.IsPaused ? "Tiếp tục" : "Tạm dừng";
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_svc != null) Store.SaveSettings(_svc.Settings);
+        if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
+        base.OnExit(e);
+    }
+}
