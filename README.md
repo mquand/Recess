@@ -1,7 +1,8 @@
 # Recess
 
 App nhắc chăm sóc sức khỏe cho dân văn phòng / lập trình viên — chạy nền trên
-menu bar (macOS) hoặc system tray + pill (Windows).
+menu bar (macOS) hoặc system tray + pill (Windows). Miễn phí, open source,
+không cần tài khoản, không telemetry.
 
 ## Tính năng
 
@@ -13,81 +14,103 @@ menu bar (macOS) hoặc system tray + pill (Windows).
 - Tự **tạm dừng khi idle** (không phá flow khi bạn đang AFK)
 - Mỗi nhắc có: **Đã làm / Snooze / Bỏ qua**
 - **Dashboard** thống kê trong ngày: số lần nhắc, ly nước, thời gian ngồi
-- Cài đặt lưu JSON, không cần tài khoản, không telemetry
+- Cài đặt lưu JSON local
 
-## Release / CI
+## Tải về
 
-Workflow `.github/workflows/build.yml` chạy trên GitHub Actions:
+Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 
-- **Push tag `v*`** (vd `git tag v0.1.0 && git push --tags`):
-  - job `build-macos` (macos-15): `swiftc` → `Recess.app` → `.zip` + `.dmg`
-  - job `build-windows` (windows-latest): `dotnet publish` self-contained → `.zip`
-  - job `release`: gộp artifacts → tạo/cập nhật **GitHub Release** kèm cả 2 file
-- **Chạy tay**: tab Actions → "Build & Release" → Run workflow (chỉ upload
-  artifact, không tạo release vì không phải tag).
+| File | Nền tảng |
+|---|---|
+| `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 14+ (Apple Silicon & Intel) |
+| `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained — giải nén chạy luôn |
 
-## macOS (`macos/`)
-
-### Build (không cần Xcode — chỉ cần Command Line Tools)
+**macOS lần đầu mở**: app chưa ký (không có Apple Developer account) nên
+Gatekeeper sẽ cảnh báo. Cách mở:
 
 ```bash
-cd macos
-./scripts/build-app.sh
-open build/Recess.app
+xattr -dr com.apple.quarantine /Applications/Recess.app
 ```
 
-Script dùng `swiftc` trực tiếp. Nếu máy có Xcode đầy đủ, có thể dùng
-`swift build -c release` (Package.swift đã kèm sẵn).
+hoặc right-click → Open.
 
-### Giao diện
+## Giao diện
+
+### macOS
 
 - **Menu bar**: icon 🚶 + countdown tới nhắc kế tiếp. Click mở popover
   với danh sách nhắc, toggle bật/tắt từng loại, nút Tạm dừng.
 - **Pill cạnh notch** (giả Dynamic Island): thanh đen nhỏ top-center màn
   hình hiển thị countdown; khi đến giờ nhắc nó nở rộng thành panel có
-  nút action. Tắt/bật trong Dashboard.
-- **Dashboard**: nút "Bảng điều khiển…" trong popover.
+  nút action. Tắt/bật trong Dashboard. Mac không notch vẫn hiển thị
+  pill giả ở cùng vị trí.
+- **Dashboard**: nút "Bảng điều khiển…" trong popover — stats hôm nay
+  + chỉnh sửa toàn bộ lịch nhắc và hành vi.
 
 Dữ liệu: `~/Library/Application Support/Recess/{settings,stats}.json`
 
-## Windows (`windows/RecessWin/`)
+### Windows
 
-Yêu cầu: **.NET 8 SDK** trên Windows (https://dotnet.microsoft.com/download).
+- **System tray**: icon + tooltip countdown; chuột phải có menu
+  Bảng điều khiển / Tạm dừng / Thoát.
+- **Pill Dynamic Island**: cửa sổ đen trong suốt, always-on-top,
+  top-center màn hình. Idle hiển thị countdown; đến giờ nhắc tự nở
+  rộng thành panel action. Click pill mở dashboard.
+- **Dashboard**: stats hôm nay + chỉnh sửa toàn bộ lịch nhắc và hành vi.
+
+Dữ liệu: `%LocalAppData%\Recess\{settings,stats}.json`
+
+## Build từ source
+
+### macOS — không cần Xcode, chỉ cần Command Line Tools
+
+```bash
+cd macos
+./scripts/build-app.sh          # thêm tham số version nếu muốn: ./scripts/build-app.sh 0.2.0
+open build/Recess.app
+```
+
+Script dùng `swiftc` trực tiếp, đóng gói `.app` + `Info.plist`
+(`LSUIElement` → chạy nền, không hiện Dock icon). Nếu có Xcode đầy đủ
+có thể dùng `swift build -c release` (Package.swift kèm sẵn).
+
+### Windows — cần .NET 8 SDK
 
 ```powershell
 cd windows/RecessWin
 dotnet build -c Release
 dotnet run -c Release
-# hoặc publish thành exe:
+# hoặc publish self-contained:
 dotnet publish -c Release -r win-x64 --self-contained
 ```
 
-### Giao diện
+## CI / Release
 
-- **System tray**: icon + tooltip countdown; chuột phải có menu
-  Bảng điều khiển / Tạm dừng / Thoát.
-- **Pill Dynamic Island**: cửa sổ đen trong suốt, always-on-top, top-center
-  màn hình. Idle hiển thị countdown; đến giờ nhắc tự nở rộng thành panel
-  action. Click pill mở dashboard.
-- **Dashboard**: stats hôm nay + chỉnh sửa toàn bộ lịch nhắc và hành vi.
+Workflow `.github/workflows/build.yml` chạy trên GitHub Actions:
 
-Dữ liệu: `%LocalAppData%\Recess\{settings,stats}.json`
+- **Push tag `v*`** (vd `git tag v0.2.0 && git push origin v0.2.0`):
+  - `build-macos` (macos-15): `swiftc` → `Recess.app` → `.zip` + `.dmg`
+  - `build-windows` (windows-latest): `dotnet publish` self-contained → `.zip`
+  - `release`: gộp artifacts → tạo/cập nhật **GitHub Release** kèm cả 2 file
+- **Chạy tay**: tab Actions → "Build & Release" → Run workflow
+  (chỉ upload artifact, không tạo release vì không phải tag).
 
-## Khác biệt 2 nền tảng
+## Kiến trúc
 
 | | macOS | Windows |
 |---|---|---|
-| UI chính | Menu bar + NSPopover | System tray + NotifyIcon |
-| "Dynamic Island" | Pill top-center trùng vùng notch | Pill top-center giả lập (borderless topmost) |
-| Idle detect | `CGEventSource.secondsSinceLastEventType` | `GetLastInputInfo` |
+| UI chính | Menu bar (`NSStatusItem`) + `NSPopover` SwiftUI | System tray (`NotifyIcon`) + WPF |
+| "Dynamic Island" | `NSPanel` borderless top-center, canh vùng notch | `Window` borderless `TopMost` top-center |
+| Idle detect | `CGEventSource.secondsSinceLastEventType` | `GetLastInputInfo` P/Invoke |
+| Engine | `Timer` 1s + lịch `Date` per-kind | `DispatcherTimer` 1s + `DateTime?` per-kind |
+| Lưu trữ | JSON trong `~/Library/Application Support/Recess` | JSON trong `%LocalAppData%\Recess` |
 | Stack | Swift + AppKit/SwiftUI | C# WPF + WinForms NotifyIcon |
 
-## Giới hạn hiện tại (v1)
+## Giới hạn hiện tại (v0.1.x)
 
-- macOS: chưa dùng `UNUserNotificationCenter` (cần bundle + quyền thông báo);
-  hiện alert qua pill/popover + tiếng chuông. Build trên máy không có Xcode
-  đầy đủ chưa verify được (CLT 16.2 trên máy dev bị lỗi module SwiftBridging).
-- Windows: `ShowPill` chỉ áp dụng lúc khởi động; đổi trong dashboard cần
-  restart app để ẩn/hiện pill.
-- Chưa có tiếng thông báo tùy chọn, dark/light theme theo hệ thống từng
-  phần, không phát hành installer.
+- macOS: alert hiện qua pill/popover + tiếng chuông; chưa dùng
+  `UNUserNotificationCenter` (cần bundle + quyền thông báo).
+- Windows: `ShowPill` chỉ áp dụng lúc khởi động; đổi trong dashboard
+  cần restart app để ẩn/hiện pill.
+- Chưa có: tùy chọn âm thanh, fullscreen break overlay bắt buộc nghỉ,
+  thống kê dài hạn (tuần/tháng), sync đa thiết bị.
