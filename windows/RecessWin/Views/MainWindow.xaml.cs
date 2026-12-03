@@ -1,5 +1,10 @@
 using System.Windows;
 using System.Windows.Controls;
+// UseWindowsForms kéo System.Windows.Forms vào global using, trùng tên với WPF.
+using TextBox = System.Windows.Controls.TextBox;
+using CheckBox = System.Windows.Controls.CheckBox;
+using Button = System.Windows.Controls.Button;
+using Orientation = System.Windows.Controls.Orientation;
 using RecessWin.Models;
 using RecessWin.Services;
 
