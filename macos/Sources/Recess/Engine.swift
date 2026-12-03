@@ -42,7 +42,7 @@ final class ReminderEngine: ObservableObject {
     // MARK: idle detection (CGEventSource — không cần quyền đặc biệt để đọc)
 
     private func idleSeconds() -> Int {
-        CGEventSource.secondsSinceLastEventType(.combinedSessionState)
+        Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null))
     }
 
     private func tick() {

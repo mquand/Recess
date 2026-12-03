@@ -62,8 +62,8 @@ public partial class MainWindow : Window
         s.ShowPill = ShowPill.IsChecked == true;
         s.SnoozeMinutes = int.TryParse(SnoozeMin.Text, out var f) ? f : 5;
         _svc.UpdateSettings(s);
-        MessageBox.Show("Đã lưu cài đặt.", "Recess",
-            MessageBoxButton.OK, MessageBoxImage.Information);
+        System.Windows.MessageBox.Show("Đã lưu cài đặt.", "Recess",
+            System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
     }
 
     private void Pause_Click(object sender, RoutedEventArgs e) => _svc.TogglePause();

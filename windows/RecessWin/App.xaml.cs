@@ -6,7 +6,7 @@ using RecessWin.Views;
 
 namespace RecessWin;
 
-public partial class App : Application
+public partial class App : System.Windows.Application
 {
     private ReminderService? _svc;
     private PillWindow? _pill;

@@ -81,7 +81,7 @@ struct AppSettings: Codable {
         }
     }
 
-    func setInterval(_ k: ReminderKind, _ v: Int) {
+    mutating func setInterval(_ k: ReminderKind, _ v: Int) {
         switch k {
         case .eye:      eyeInterval = v
         case .water:    waterInterval = v
