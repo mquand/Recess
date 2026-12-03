@@ -52,13 +52,14 @@ Grab the latest build from [Releases](../../releases):
 | `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 13+ (Apple Silicon & Intel) |
 | `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
-**macOS first launch** — the app is ad-hoc signed but not notarized, so Gatekeeper will warn you:
+**macOS first launch** — the app is ad-hoc signed but not notarized, so Gatekeeper blocks the first open. Either:
 
-```bash
-xattr -dr com.apple.quarantine /Applications/Recess.app
-```
+1. Double-click Recess, let macOS block it, then open **System Settings → Privacy & Security**, scroll to Security and click **Open Anyway**. Only needed once.
+2. Or clear the quarantine flag from Terminal:
 
-or right-click → Open.
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Recess.app
+   ```
 
 ## Build from source
 

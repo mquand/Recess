@@ -51,13 +51,14 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 | `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 13+ (Apple Silicon & Intel) |
 | `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
-**macOS lần đầu mở**: app đã ký ad-hoc nhưng chưa notarize nên Gatekeeper sẽ cảnh báo:
+**macOS lần đầu mở**: app đã ký ad-hoc nhưng chưa notarize nên Gatekeeper chặn lần mở đầu. Chọn một trong hai:
 
-```bash
-xattr -dr com.apple.quarantine /Applications/Recess.app
-```
+1. Double-click Recess để macOS chặn, rồi vào **System Settings → Privacy & Security**, kéo xuống mục Security và bấm **Open Anyway**. Chỉ cần làm một lần.
+2. Hoặc xoá cờ quarantine bằng Terminal:
 
-hoặc right-click → Open.
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Recess.app
+   ```
 
 ## Build từ source
 
