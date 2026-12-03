@@ -65,7 +65,7 @@ hoặc right-click → Open.
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.0
+./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.1
 open build/Recess.app
 ```
 

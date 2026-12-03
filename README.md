@@ -66,7 +66,7 @@ or right-click → Open.
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.0
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.1
 open build/Recess.app
 ```
 
