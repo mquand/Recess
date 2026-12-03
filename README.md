@@ -38,10 +38,12 @@ handles the remembering.
 
 ## The "Dynamic Island" pill
 
-Both versions show a small black pill at the **top-center of the screen** —
-the macOS version hugs the camera notch area, the Windows version simulates
-it with a borderless always-on-top window. It displays a live countdown to
-your next break; when a reminder fires it expands into an action panel.
+Both versions show a small black pill at the **top-center of the screen**.
+On macOS it sits flush against the camera notch, with the next-break icon
+and live countdown on either side of the notch (on external displays it
+draws a simulated notch). The Windows version mirrors it with a borderless
+always-on-top window. When a reminder fires the pill expands downward into
+an action panel.
 
 ## Download
 
@@ -67,7 +69,7 @@ Grab the latest build from [Releases](../../releases):
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.2
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.3
 open build/Recess.app
 ```
 

@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 APP_NAME="Recess"
-VERSION="${1:-0.2.2}"
+VERSION="${1:-0.2.3}"
 APP_BUNDLE="build/$APP_NAME.app"
 SRC="Sources/Recess"
 

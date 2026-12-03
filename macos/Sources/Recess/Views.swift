@@ -126,10 +126,63 @@ struct PopoverView: View {
     }
 }
 
-// MARK: - Notch pill (collapsed + expanded)
+// MARK: - Dynamic Island (collapsed + expanded)
+
+/// Pill thu gọn: cạnh trên phẳng (úp sát mép màn hình, hoà vào notch),
+/// hai góc dưới bo tròn.
+struct IslandPillShape: Shape {
+    var cornerRadius: CGFloat?
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(cornerRadius ?? rect.height / 2, rect.width / 2, rect.height)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - r))
+        p.addArc(center: CGPoint(x: rect.maxX - r, y: rect.maxY - r),
+                 radius: r, startAngle: .degrees(0), endAngle: .degrees(90),
+                 clockwise: false)
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r),
+                 radius: r, startAngle: .degrees(90), endAngle: .degrees(180),
+                 clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Bề mặt mở rộng: hai góc trên khoét lõm để hoà vào notch, góc dưới bo tròn.
+struct IslandOpenShape: Shape {
+    var topRadius: CGFloat = 16
+    var bottomRadius: CGFloat = 20
+
+    func path(in rect: CGRect) -> Path {
+        let tr = min(topRadius, rect.width / 4, rect.height / 3)
+        let br = min(bottomRadius, rect.width / 4, rect.height / 2)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + tr, y: rect.minY + tr),
+                       control: CGPoint(x: rect.minX + tr, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.minX + tr, y: rect.maxY - br))
+        p.addQuadCurve(to: CGPoint(x: rect.minX + tr + br, y: rect.maxY),
+                       control: CGPoint(x: rect.minX + tr, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.maxX - tr - br, y: rect.maxY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX - tr, y: rect.maxY - br),
+                       control: CGPoint(x: rect.maxX - tr, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.maxX - tr, y: rect.minY + tr))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
+                       control: CGPoint(x: rect.maxX - tr, y: rect.minY))
+        p.closeSubpath()
+        return p
+    }
+}
 
 struct NotchPillView: View {
     @ObservedObject var engine: ReminderEngine
+    /// Chiều cao notch cần chừa phía trên khi mở rộng.
+    let topInset: CGFloat
+    /// Gọi sau khi user xử lý alert để thu panel về ngay, không chờ tick sau.
+    var onDismiss: (() -> Void)? = nil
 
     var body: some View {
         if let alert = engine.activeAlert {
@@ -139,48 +192,107 @@ struct NotchPillView: View {
         }
     }
 
+    // MARK: thu gọn — nội dung nằm hai bên notch
+
     private var collapsed: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "figure.walk")
-            if engine.isPaused {
-                Text("Tạm dừng").font(.caption)
-            } else if engine.isIdle {
-                Text("Idle").font(.caption)
-            } else if let next = engine.nextUpcoming() {
-                Text("\(next.kind.title) · \(countdownString(to: next.date, now: engine.heartbeat))")
-                    .font(.caption.monospacedDigit())
-            } else {
-                Text("Sẵn sàng").font(.caption)
-            }
+        HStack(spacing: 0) {
+            Image(systemName: leadingIcon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(leadingColor)
+                .frame(width: 22)
+                .padding(.leading, 19)
+
+            Spacer(minLength: 0)
+
+            trailingLabel
+                .padding(.trailing, 16)
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.black)
+        .background(IslandPillShape().fill(Color.black))
     }
 
+    private var leadingIcon: String {
+        if engine.isPaused { return "pause.fill" }
+        if engine.isIdle { return "moon.zzz.fill" }
+        return engine.nextUpcoming()?.kind.icon ?? "figure.walk"
+    }
+
+    private var leadingColor: Color {
+        if engine.isPaused { return .orange }
+        if engine.isIdle { return .white.opacity(0.45) }
+        return .white
+    }
+
+    @ViewBuilder
+    private var trailingLabel: some View {
+        if engine.isPaused {
+            Text("Dừng")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.orange)
+        } else if engine.isIdle {
+            Text("Idle")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.45))
+        } else if let next = engine.nextUpcoming() {
+            Text(compactCountdown(to: next.date))
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.92))
+                .lineLimit(1)
+                .fixedSize()
+        } else {
+            Text("--:--")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(.white.opacity(0.45))
+        }
+    }
+
+    /// Countdown ngắn cho pill hẹp: "19:42" hoặc "1h02" khi còn hơn 1 giờ.
+    private func compactCountdown(to date: Date) -> String {
+        let s = max(0, Int(date.timeIntervalSince(engine.heartbeat)))
+        if s >= 3600 { return String(format: "%dh%02d", s / 3600, (s % 3600) / 60) }
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    // MARK: mở rộng — nội dung nằm dưới notch
+
     private func expanded(_ kind: ReminderKind) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Image(systemName: kind.icon).foregroundStyle(.blue)
-                Text(kind.title).font(.headline)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: kind.icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.blue)
+                Text(kind.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
                 Spacer()
-                Text("Bây giờ").font(.caption).foregroundStyle(.secondary)
+                Text("Bây giờ")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.5))
             }
-            Text(hint(for: kind)).font(.caption).foregroundStyle(.secondary)
+            Text(hint(for: kind))
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(2)
-            HStack {
-                Button("Đã làm") { engine.acknowledge(kind) }
-                Button("Snooze") { engine.snooze(kind) }
-                Button("Bỏ qua") { engine.skip(kind) }
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button("Đã làm") { engine.acknowledge(kind); onDismiss?() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.blue)
+                Button("Snooze \(engine.settings.snoozeMinutes)p") { engine.snooze(kind); onDismiss?() }
+                    .buttonStyle(.bordered)
+                Button("Bỏ qua") { engine.skip(kind); onDismiss?() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.6))
                 Spacer()
             }
             .controlSize(.small)
         }
-        .foregroundStyle(.white)
-        .padding(12)
+        .padding(.horizontal, 20)
+        .padding(.top, topInset + 10)
+        .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.black)
+        .background(IslandOpenShape().fill(Color.black))
     }
 
     private func hint(for k: ReminderKind) -> String {
@@ -280,7 +392,7 @@ struct DashboardView: View {
                    isOn: $settingsDraft.pauseWhenIdle)
             Stepper("Ngưỡng idle: \(settingsDraft.idleThresholdSec) giây",
                     value: $settingsDraft.idleThresholdSec, in: 60...1800, step: 60)
-            Toggle("Hiện pill cạnh notch (Dynamic Island)",
+            Toggle("Hiện Dynamic Island cạnh notch",
                    isOn: $settingsDraft.showNotchPill)
             Stepper("Snooze mặc định: \(settingsDraft.snoozeMinutes) phút",
                     value: $settingsDraft.snoozeMinutes, in: 1...30)

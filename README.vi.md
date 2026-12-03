@@ -37,10 +37,10 @@ phần ghi nhớ đó.
 
 ## Pill "Dynamic Island"
 
-Cả 2 bản đều có một pill đen nhỏ ở **top-center màn hình** — bản macOS ôm
-sát vùng notch camera, bản Windows giả lập bằng cửa sổ borderless always-on-top.
-Pill hiển thị countdown tới nhắc kế tiếp; khi đến giờ nó nở ra thành panel
-có nút thao tác.
+Cả 2 bản đều có một pill đen nhỏ ở **top-center màn hình**. Bản macOS úp sát
+notch camera, icon nhắc kế tiếp và countdown nằm hai bên notch (màn hình ngoài
+thì vẽ notch mô phỏng); bản Windows giả lập bằng cửa sổ borderless always-on-top.
+Khi đến giờ pill nở xuống dưới thành panel có nút thao tác.
 
 ## Tải về
 
@@ -66,7 +66,7 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.2
+./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.3
 open build/Recess.app
 ```
 

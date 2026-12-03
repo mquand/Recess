@@ -66,59 +66,139 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 }
 
-// MARK: - Pill cạnh notch (giả Dynamic Island)
+// MARK: - Dynamic Island cạnh notch
+
+/// Kích thước notch của màn hình đang chứa pill. Màn hình ngoài không có
+/// notch thì mô phỏng kích thước để pill vẫn giữ đúng hình dáng island.
+private struct IslandMetrics {
+    let screen: NSScreen
+    let hasNotch: Bool
+    let notchWidth: CGFloat
+    let notchHeight: CGFloat
+
+    static func resolve() -> IslandMetrics? {
+        let screens = NSScreen.screens
+        guard let screen = screens.first(where: { $0.safeAreaInsets.top > 0 })
+                ?? NSScreen.main
+                ?? screens.first
+        else { return nil }
+
+        let inset = screen.safeAreaInsets.top
+        let hasNotch = inset > 0
+        // màn không notch: cao hơn thanh menu một chút để pill có chỗ thở
+        let menuBar = max(0, screen.frame.maxY - screen.visibleFrame.maxY)
+        let height = hasNotch ? inset : max(28, menuBar)
+
+        let width: CGFloat
+        if hasNotch {
+            let left = screen.auxiliaryTopLeftArea?.width ?? 0
+            let right = screen.auxiliaryTopRightArea?.width ?? 0
+            // clamp: nếu macOS trả nil cho hai vùng cạnh notch thì đừng để
+            // pill rộng bằng cả màn hình
+            width = min(max(140, screen.frame.width - left - right + 4), 260)
+        } else {
+            width = 190
+        }
+        return IslandMetrics(screen: screen, hasNotch: hasNotch,
+                             notchWidth: width, notchHeight: height)
+    }
+}
 
 final class NotchPill: NSObject {
+    /// Bề rộng mỗi bên notch dành cho icon + countdown.
+    private static let sideWidth: CGFloat = 58
+    private static let expandedContentHeight: CGFloat = 128
+
     private let engine: ReminderEngine
     private var panel: NSPanel!
     private var hosting: NSHostingController<NotchPillView>!
     private var alertKind: ReminderKind?
     private var hideWork: DispatchWorkItem?
+    private var metrics: IslandMetrics?
 
     init(engine: ReminderEngine) {
         self.engine = engine
         super.init()
+        metrics = IslandMetrics.resolve()
         buildPanel()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screenParametersChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
         applyVisibility()
     }
 
+    deinit { NotificationCenter.default.removeObserver(self) }
+
+    // MARK: kích thước
+
+    private var collapsedSize: NSSize {
+        guard let m = metrics else { return NSSize(width: 300, height: 34) }
+        return NSSize(width: m.notchWidth + Self.sideWidth * 2,
+                      height: max(m.notchHeight, 28))
+    }
+
+    /// Phần nội dung mở rộng nằm dưới notch (màn không notch thì không cần chừa).
+    private var expandedTopInset: CGFloat {
+        guard let m = metrics else { return 0 }
+        return m.hasNotch ? m.notchHeight : 0
+    }
+
+    private var expandedSize: NSSize {
+        NSSize(width: max(collapsedSize.width, 380),
+               height: expandedTopInset + Self.expandedContentHeight)
+    }
+
+    /// Panel luôn úp sát mép trên, canh giữa — lớn lên thì nở xuống dưới.
+    private func frame(for size: NSSize) -> NSRect {
+        let sf = metrics?.screen.frame ?? NSScreen.main?.frame ?? .zero
+        return NSRect(x: sf.midX - size.width / 2,
+                      y: sf.maxY - size.height,
+                      width: size.width, height: size.height)
+    }
+
+    // MARK: dựng panel
+
     private func buildPanel() {
-        let w: CGFloat = 220, h: CGFloat = 34
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: w, height: h),
+            contentRect: frame(for: collapsedSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: false
         )
         panel.level = .statusBar
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         panel.isMovable = false
+        panel.sharingType = .readOnly
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary,
+                                    .ignoresCycle, .fullScreenAuxiliary]
 
-        hosting = NSHostingController(rootView: NotchPillView(engine: engine))
+        hosting = NSHostingController(rootView: makeRootView())
+        // Không để NSHostingController tự đổi kích thước window — nếu không
+        // panel sẽ bị kéo rộng bằng cả màn hình.
+        hosting.sizingOptions = []
         panel.contentViewController = hosting
 
         // click vào pill -> mở dashboard
         let click = NSClickGestureRecognizer(target: self, action: #selector(pillClicked))
         panel.contentView?.addGestureRecognizer(click)
 
-        position()
+        panel.setFrame(frame(for: collapsedSize), display: false)
     }
 
-    private func position() {
-        guard let screen = NSScreen.main else { return }
-        let sf = screen.frame
-        // canh giữa đỉnh màn hình — chỗ notch
-        let x = sf.midX - panel.frame.width / 2
-        let y = sf.maxY - panel.frame.height - 6
-        panel.setFrameOrigin(NSPoint(x: x, y: y))
-    }
+    // MARK: hiển thị
 
     func applyVisibility() {
-        let show = engine.settings.showNotchPill
-        if show { position(); panel.orderFrontRegardless() }
-        else { panel.orderOut(nil) }
+        guard panel != nil else { return }
+        if engine.settings.showNotchPill {
+            applyFrame(animated: false)
+            panel.orderFrontRegardless()
+        } else {
+            panel.orderOut(nil)
+        }
     }
 
     /// engine báo có alert -> pill nở rộng hiện chi tiết
@@ -128,16 +208,20 @@ final class NotchPill: NSObject {
     }
 
     func collapse() {
+        hideWork?.cancel()
         alertKind = nil
-        shrink()
+        applyFrame(animated: true)
     }
 
-    /// gọi mỗi giây — SwiftUI view tự re-render qua @ObservedObject engine, không cần làm gì thêm
-    func refresh() { /* no-op: NotchPillView observes engine directly */ }
+    /// gọi mỗi tick — view tự re-render qua @ObservedObject engine
+    func refresh() {
+        // engine tự tắt activeAlert sau 12s: thu pill về đúng lúc thay vì
+        // treo một khối đen rỗng tới hết 15s.
+        if alertKind != nil, engine.activeAlert == nil { collapse() }
+    }
 
     private func expand() {
-        let target = NSSize(width: 320, height: 150)
-        resize(to: target)
+        applyFrame(animated: true)
         // tự thu lại sau 15s nếu user không thao tác
         hideWork?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.collapse() }
@@ -145,20 +229,27 @@ final class NotchPill: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: work)
     }
 
-    private func shrink() {
-        resize(to: NSSize(width: 220, height: 34))
+    private func applyFrame(animated: Bool) {
+        guard panel != nil else { return }
+        let target = frame(for: alertKind == nil ? collapsedSize : expandedSize)
+        guard panel.frame != target else { return }
+        guard animated else { panel.setFrame(target, display: true); return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.28
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
+            panel.animator().setFrame(target, display: true)
+        }
     }
 
-    private func resize(to size: NSSize) {
-        guard let screen = NSScreen.main else { return }
-        let x = screen.frame.midX - size.width / 2
-        let y = screen.frame.maxY - size.height - 6
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.25
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            panel.animator().setFrame(NSRect(x: x, y: y, width: size.width, height: size.height),
-                                      display: true)
-        }
+    private func makeRootView() -> NotchPillView {
+        NotchPillView(engine: engine, topInset: expandedTopInset,
+                      onDismiss: { [weak self] in self?.collapse() })
+    }
+
+    @objc private func screenParametersChanged() {
+        metrics = IslandMetrics.resolve()
+        hosting.rootView = makeRootView()
+        applyVisibility()
     }
 
     @objc private func pillClicked() {
