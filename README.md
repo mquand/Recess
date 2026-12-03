@@ -36,14 +36,12 @@ handles the remembering.
 - Settings stored locally as JSON — no account, no telemetry, no tracking
 - **Update check**: notifies you when a new release is out
 
-## The "Dynamic Island" pill
+## Where reminders show up
 
-Both versions show a small black pill at the **top-center of the screen**.
-On macOS it sits flush against the camera notch, with the next-break icon
-and live countdown on either side of the notch (on external displays it
-draws a simulated notch). The Windows version mirrors it with a borderless
-always-on-top window. When a reminder fires the pill expands downward into
-an action panel.
+On macOS, Recess lives in the **menu bar**: the icon shows a live countdown
+to your next break, and clicking it opens the popover with all reminders.
+The Windows version adds a small black pill at the top-center of the screen,
+which expands into an action panel when a reminder fires.
 
 ## Download
 
@@ -69,7 +67,7 @@ Grab the latest build from [Releases](../../releases):
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.4
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.5
 open build/Recess.app
 ```
 
@@ -91,22 +89,22 @@ dotnet publish -c Release -r win-x64 --self-contained
 
 ```
 ┌─────────────┐   1s tick    ┌──────────────┐   fire    ┌─────────────┐
-│  Reminder   │─────────────▶│    Engine    │──────────▶│  Pill/Tray  │
+│  Reminder   │─────────────▶│    Engine    │──────────▶│  Menu/Tray  │
 │   Engine    │              │ (schedule +  │           │  + Popover  │
-│             │◀─────────────│  idle detect)│◀──────────│  + Dashboard│
+│             │◀─────────────│  idle detect)│◀──────────│ + Dashboard │
 └─────────────┘   UI state   └──────────────┘  actions  └─────────────┘
 ```
 
 - **Engine**: one timer tick per second; per-reminder next-fire timestamps,
   snooze/skip logic, idle detection, daily stats.
-- **UI**: menu bar item + popover + notch pill + dashboard (macOS);
+- **UI**: menu bar item + popover + dashboard (macOS);
   tray icon + topmost pill + dashboard (Windows).
 - **Storage**: plain JSON in per-OS app-data folders.
 
 | | macOS | Windows |
 |---|---|---|
 | UI shell | `NSStatusItem` + `NSPopover` (SwiftUI) | `NotifyIcon` + WPF |
-| Island pill | `NSPanel` borderless, top-center | `Window` `TopMost`, top-center |
+| Countdown pill | — (menu bar title) | `Window` `TopMost`, top-center |
 | Idle detect | `CGEventSource.secondsSinceLastEventType` | `GetLastInputInfo` P/Invoke |
 | Stack | Swift + AppKit/SwiftUI | C# WPF + WinForms NotifyIcon |
 

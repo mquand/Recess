@@ -35,12 +35,11 @@ phần ghi nhớ đó.
 - Cài đặt lưu JSON local — không tài khoản, không telemetry
 - **Check update**: thông báo khi có bản mới trên Releases
 
-## Pill "Dynamic Island"
+## Nhắc hiển thị ở đâu
 
-Cả 2 bản đều có một pill đen nhỏ ở **top-center màn hình**. Bản macOS úp sát
-notch camera, icon nhắc kế tiếp và countdown nằm hai bên notch (màn hình ngoài
-thì vẽ notch mô phỏng); bản Windows giả lập bằng cửa sổ borderless always-on-top.
-Khi đến giờ pill nở xuống dưới thành panel có nút thao tác.
+Bản macOS sống trong **menu bar**: icon hiện countdown tới lần nhắc kế tiếp,
+bấm vào mở popover với toàn bộ lịch nhắc. Bản Windows có thêm một pill đen nhỏ
+ở top-center màn hình, nở thành panel thao tác khi đến giờ.
 
 ## Tải về
 
@@ -66,7 +65,7 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.4
+./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.5
 open build/Recess.app
 ```
 
@@ -88,22 +87,22 @@ dotnet publish -c Release -r win-x64 --self-contained
 
 ```
 ┌─────────────┐   1s tick    ┌──────────────┐   fire    ┌─────────────┐
-│  Reminder   │─────────────▶│    Engine    │──────────▶│  Pill/Tray  │
+│  Reminder   │─────────────▶│    Engine    │──────────▶│  Menu/Tray  │
 │   Engine    │              │ (lịch + idle │           │  + Popover  │
-│             │◀─────────────│   detect)    │◀──────────│  + Dashboard│
+│             │◀─────────────│   detect)    │◀──────────│ + Dashboard │
 └─────────────┘   UI state   └──────────────┘  actions  └─────────────┘
 ```
 
 - **Engine**: timer 1 giây; mỗi loại nhắc có timestamp lần tới, logic
   snooze/skip, phát hiện idle, thống kê trong ngày.
-- **UI**: menu bar + popover + pill cạnh notch + dashboard (macOS);
+- **UI**: menu bar + popover + dashboard (macOS);
   tray icon + pill topmost + dashboard (Windows).
 - **Lưu trữ**: JSON thuần trong thư mục app-data của từng OS.
 
 | | macOS | Windows |
 |---|---|---|
 | UI chính | `NSStatusItem` + `NSPopover` (SwiftUI) | `NotifyIcon` + WPF |
-| Pill island | `NSPanel` borderless, top-center | `Window` `TopMost`, top-center |
+| Pill countdown | — (title trên menu bar) | `Window` `TopMost`, top-center |
 | Idle detect | `CGEventSource.secondsSinceLastEventType` | `GetLastInputInfo` P/Invoke |
 | Stack | Swift + AppKit/SwiftUI | C# WPF + WinForms NotifyIcon |
 

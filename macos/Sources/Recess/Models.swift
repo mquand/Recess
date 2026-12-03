@@ -65,7 +65,6 @@ struct AppSettings: Codable {
     var enabled: [String: Bool] = [:]          // kind.rawValue -> on/off
     var pauseWhenIdle: Bool = true             // tạm dừng khi user idle
     var idleThresholdSec: Int = 300            // idle > 5 phút thì pause
-    var showNotchPill: Bool = true             // pill đếm ngược cạnh notch
     var snoozeMinutes: Int = 5                 // snooze mặc định
 
     func isEnabled(_ k: ReminderKind) -> Bool {

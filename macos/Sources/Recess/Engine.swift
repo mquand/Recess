@@ -22,7 +22,7 @@ final class ReminderEngine: ObservableObject {
     @Published var activeAlert: ReminderKind?  // loại đang hiện cảnh báo
     @Published var heartbeat = Date()    // tick mỗi giây -> SwiftUI re-render countdown
 
-    /// Gọi khi cần UI phản ứng (show popover / pill nở / kêu)
+    /// Gọi khi cần UI phản ứng (show popover / kêu)
     var onAlert: ((ReminderKind) -> Void)?
     var onTick: (() -> Void)?
 
