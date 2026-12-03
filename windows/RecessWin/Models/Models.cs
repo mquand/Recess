@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace RecessWin.Models;
 
@@ -44,8 +45,44 @@ public static class KindInfo
     public static string Key(this ReminderKind k) => k.ToString();
 }
 
+public class CustomReminder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "Nhắc mới";
+    public bool Enabled { get; set; } = true;
+    public bool IsDaily { get; set; }
+    public int IntervalMinutes { get; set; } = 30;
+    public string DailyTime { get; set; } = "09:00";
+
+    [JsonIgnore] public string Icon => "🔔";
+    [JsonIgnore] public string Hint => "Đến giờ nhắc — nghỉ một chút rồi làm tiếp.";
+
+    public CustomReminder Clone() => new()
+    {
+        Id = Id,
+        Title = Title,
+        Enabled = Enabled,
+        IsDaily = IsDaily,
+        IntervalMinutes = IntervalMinutes,
+        DailyTime = DailyTime
+    };
+}
+
+public class AlertItem
+{
+    public string Id { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Icon { get; init; } = "";
+    public string Hint { get; init; } = "";
+    public ReminderKind? Kind { get; init; }
+    public Guid? CustomId { get; init; }
+}
+
+public record UpcomingReminder(string Id, string Title, string Icon, DateTime At);
+
 public class AppSettings
 {
+    public int SettingsVersion { get; set; }
     public int EyeInterval { get; set; } = 20;
     public int WaterInterval { get; set; } = 45;
     public int MoveInterval { get; set; } = 60;
@@ -53,9 +90,10 @@ public class AppSettings
     public string EndOfDayTime { get; set; } = "18:00";
     public bool PauseWhenIdle { get; set; } = true;
     public int IdleThresholdSec { get; set; } = 300;
-    public bool ShowPill { get; set; } = true;
+    public bool ShowPill { get; set; }
     public int SnoozeMinutes { get; set; } = 5;
     public Dictionary<string, bool> Enabled { get; set; } = new();
+    public List<CustomReminder> CustomReminders { get; set; } = new();
 
     public bool IsEnabled(ReminderKind k) =>
         Enabled.TryGetValue(k.Key(), out var v) ? v : true;
@@ -93,6 +131,24 @@ public class AppSettings
             case ReminderKind.EndOfDay: EndOfDayTime = s; break;
         }
     }
+
+    /// Bản sao độc lập — UI sửa trên bản sao rồi gọi UpdateSettings,
+    /// nhờ vậy service so sánh được cấu hình cũ/mới trước khi tính lại lịch.
+    public AppSettings Clone() => new()
+    {
+        SettingsVersion = SettingsVersion,
+        EyeInterval = EyeInterval,
+        WaterInterval = WaterInterval,
+        MoveInterval = MoveInterval,
+        LunchTime = LunchTime,
+        EndOfDayTime = EndOfDayTime,
+        PauseWhenIdle = PauseWhenIdle,
+        IdleThresholdSec = IdleThresholdSec,
+        ShowPill = ShowPill,
+        SnoozeMinutes = SnoozeMinutes,
+        Enabled = new Dictionary<string, bool>(Enabled),
+        CustomReminders = CustomReminders.Select(c => c.Clone()).ToList()
+    };
 }
 
 public class DayStats
@@ -112,10 +168,15 @@ public class DayStats
 
     public void Record(ReminderKind k)
     {
-        var key = k.Key();
-        Counts[key] = Counts.GetValueOrDefault(key) + 1;
+        Record(k.Key());
         if (k == ReminderKind.Water) WaterGlasses++;
         // không gọi SaveStats ở đây — ReminderService throttle save mỗi 30s
+    }
+
+    /// Dùng cho cả nhắc tự định nghĩa (id là Guid string).
+    public void Record(string id)
+    {
+        Counts[id] = Counts.GetValueOrDefault(id) + 1;
     }
 }
 
@@ -126,6 +187,13 @@ public static class Store
                      "Recess");
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    // đọc không phân biệt hoa/thường + bỏ qua khoá lạ để không mất settings khi format đổi
+    private static readonly JsonSerializerOptions JsonRead = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
 
     // Hàng đợi ghi tuần tự cho từng file: tránh 2 lần ghi chồng nhau làm hỏng JSON.
     private static Task _settingsWriteChain = Task.CompletedTask;
@@ -156,9 +224,55 @@ public static class Store
     public static AppSettings LoadSettings()
     {
         var p = Path.Combine(Dir, "settings.json");
-        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(p)) ?? new(); }
-        catch { return new AppSettings(); }
+        try
+        {
+            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(p), JsonRead)
+                    ?? new AppSettings();
+            s.CustomReminders ??= new List<CustomReminder>();
+            s.Enabled ??= new Dictionary<string, bool>();
+            // 0.3.0: pill không còn bật mặc định. Máy đang có settings cũ
+            // (ShowPill = true) được tắt một lần, sau đó user tự bật lại nếu muốn.
+            if (s.SettingsVersion < 1)
+            {
+                s.ShowPill = false;
+                s.SettingsVersion = 1;
+            }
+            s.EyeInterval = Clamp(s.EyeInterval, 1, 1440);
+            s.WaterInterval = Clamp(s.WaterInterval, 1, 1440);
+            s.MoveInterval = Clamp(s.MoveInterval, 1, 1440);
+            s.IdleThresholdSec = Clamp(s.IdleThresholdSec, 60, 1800);
+            s.SnoozeMinutes = Clamp(s.SnoozeMinutes, 1, 30);
+            s.LunchTime = NormTime(s.LunchTime, "12:00");
+            s.EndOfDayTime = NormTime(s.EndOfDayTime, "18:00");
+            foreach (var c in s.CustomReminders)
+            {
+                c.IntervalMinutes = Clamp(c.IntervalMinutes, 1, 1440);
+                c.DailyTime = NormTime(c.DailyTime, "09:00");
+                if (string.IsNullOrWhiteSpace(c.Title)) c.Title = "Nhắc mới";
+            }
+            return s;
+        }
+        catch
+        {
+            // chưa có file hoặc file hỏng: mặc định mới (pill tắt) + đánh dấu
+            // đã migrate để lần bật pill của user không bị tắt lại lần sau.
+            return new AppSettings { SettingsVersion = 1 };
+        }
     }
+
+    private static int Clamp(int v, int min, int max) => Math.Min(max, Math.Max(min, v));
+
+    private static bool IsHM(string? s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return false;
+        var p = s.Split(':');
+        return p.Length == 2
+            && int.TryParse(p[0], out var h) && h is >= 0 and < 24
+            && int.TryParse(p[1], out var m) && m is >= 0 and < 60;
+    }
+
+    private static string NormTime(string? s, string fallback) =>
+        IsHM(s) ? s!.Trim() : fallback;
 
     public static void SaveSettings(AppSettings s)
     {

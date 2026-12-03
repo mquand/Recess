@@ -29,6 +29,7 @@ phần ghi nhớ đó.
 - **Đứng dậy / đi bộ** theo chu kỳ (mặc định 60 phút)
 - **Ăn trưa** — theo giờ cố định tự chọn (mặc định 12:00)
 - **Hết giờ làm** — nhắc tan làm (mặc định 18:00)
+- **Nhắc tự định nghĩa**: tự thêm loại nhắc riêng, lặp mỗi N phút hoặc theo giờ cố định
 - **Idle-aware**: tự tạm dừng khi bạn rời máy, không spam
 - Mỗi nhắc có **Đã làm / Snooze / Bỏ qua**
 - **Dashboard trong ngày**: số lần nhắc, ly nước, thời gian ngồi
@@ -38,8 +39,10 @@ phần ghi nhớ đó.
 ## Nhắc hiển thị ở đâu
 
 Bản macOS sống trong **menu bar**: icon hiện countdown tới lần nhắc kế tiếp,
-bấm vào mở popover với toàn bộ lịch nhắc. Bản Windows có thêm một pill đen nhỏ
-ở top-center màn hình, nở thành panel thao tác khi đến giờ.
+bấm vào mở popover với toàn bộ lịch nhắc. Bản Windows hiển thị cùng thông tin
+trên tray icon và dashboard. Pill countdown ở top-center là tuỳ chọn, mặc định
+tắt; bật trong Settings nếu muốn luôn thấy. Khi pill tắt, mỗi nhắc vẫn hiện
+balloon notification ở tray; bật pill để có thêm panel Đã làm / Snooze / Bỏ qua.
 
 ## Tải về
 
@@ -65,7 +68,7 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.2.5
+./scripts/build-app.sh                 # thêm version nếu muốn: ./scripts/build-app.sh 0.3.0
 open build/Recess.app
 ```
 

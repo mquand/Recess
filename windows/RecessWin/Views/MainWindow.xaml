@@ -166,6 +166,17 @@
                 </Border>
             </StackPanel>
 
+            <!-- Nhắc tự định nghĩa -->
+            <StackPanel Orientation="Horizontal" Margin="0,20,0,8">
+                <TextBlock Text="Nhắc tự định nghĩa" FontSize="16" FontWeight="Bold"
+                           VerticalAlignment="Center"/>
+                <Button Content="Thêm nhắc" Padding="10,3" Margin="12,0,0,0"
+                        Click="AddCustom_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="CustomEmpty" Text="Chưa có nhắc tự định nghĩa."
+                       FontSize="12" Foreground="#888" Margin="0,0,0,8"/>
+            <StackPanel x:Name="CustomList"/>
+
             <!-- Hành vi -->
             <TextBlock Text="Hành vi" FontSize="16" FontWeight="Bold" Margin="0,20,0,10"/>
             <StackPanel>
@@ -175,8 +186,8 @@
                     <TextBlock Text="Ngưỡng idle (giây):" VerticalAlignment="Center"/>
                     <TextBox x:Name="IdleSec" Text="300" Width="60" Padding="3,2" Margin="8,0"/>
                 </StackPanel>
-                <CheckBox x:Name="ShowPill" Content="Hiện pill Dynamic Island trên cùng màn hình"
-                          IsChecked="True" Margin="0,4"/>
+                <CheckBox x:Name="ShowPill" Content="Hiện pill countdown thường trực trên cùng màn hình"
+                          IsChecked="False" Margin="0,4"/>
                 <StackPanel Orientation="Horizontal" Margin="0,4">
                     <TextBlock Text="Snooze mặc định (phút):" VerticalAlignment="Center"/>
                     <TextBox x:Name="SnoozeMin" Text="5" Width="50" Padding="3,2" Margin="8,0"/>

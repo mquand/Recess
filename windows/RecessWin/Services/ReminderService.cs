@@ -6,6 +6,7 @@ namespace RecessWin.Services;
 
 /// <summary>
 /// Bộ lập lịch + phát hiện idle. Chạy trên UI thread (DispatcherTimer 1s).
+/// Nhắc có sẵn dùng id = tên enum, nhắc tự định nghĩa dùng id = Guid string.
 /// </summary>
 public class ReminderService
 {
@@ -14,13 +15,13 @@ public class ReminderService
 
     public bool IsPaused { get; private set; }
     public bool IsIdle { get; private set; }
-    public ReminderKind? ActiveAlert { get; private set; }
+    public AlertItem? ActiveAlert { get; private set; }
 
     /// <summary>Bắn khi có nhắc mới hoặc countdown đổi (UI refresh).</summary>
     public event Action? Changed;
 
-    private readonly Dictionary<ReminderKind, DateTime?> _nextFire = new();
-    private readonly Dictionary<ReminderKind, DateTime?> _snoozedUntil = new();
+    private readonly Dictionary<string, DateTime?> _nextFire = new();
+    private readonly Dictionary<string, DateTime?> _snoozedUntil = new();
     private DateTime? _sittingAnchor;
     private DateTime? _lastTick;
     private readonly DispatcherTimer _timer;
@@ -93,10 +94,20 @@ public class ReminderService
             foreach (var k in Enum.GetValues<ReminderKind>())
             {
                 if (!Settings.IsEnabled(k)) continue;
-                if (_nextFire.TryGetValue(k, out var fire) && fire.HasValue && now >= fire.Value)
+                var id = k.Key();
+                if (_nextFire.TryGetValue(id, out var fire) && fire.HasValue && now >= fire.Value)
                 {
-                    Fire(k);
-                    Reschedule(k, now);
+                    Fire(KindAlert(k));
+                    Reschedule(id, now);
+                }
+            }
+            foreach (var c in Settings.CustomReminders.Where(x => x.Enabled))
+            {
+                var id = c.Id.ToString("D");
+                if (_nextFire.TryGetValue(id, out var fire) && fire.HasValue && now >= fire.Value)
+                {
+                    Fire(CustomAlert(c));
+                    Reschedule(id, now);
                 }
             }
         }
@@ -130,13 +141,34 @@ public class ReminderService
         return true;
     }
 
+    private static string Hint(ReminderKind k) => k switch
+    {
+        ReminderKind.Eye => "Nhìn xa 20 giây — quy tắc 20-20-20.",
+        ReminderKind.Water => "Uống 1 ly nước.",
+        ReminderKind.Move => "Đứng dậy, đi bộ vài phút.",
+        ReminderKind.Lunch => "Ăn trưa — rời máy.",
+        ReminderKind.EndOfDay => "Hết giờ — lưu việc và nghỉ ngơi.",
+        _ => ""
+    };
+
+    private static AlertItem KindAlert(ReminderKind k) => new()
+    {
+        Id = k.Key(), Title = k.Title(), Icon = k.Icon(), Hint = Hint(k), Kind = k
+    };
+
+    private static AlertItem CustomAlert(CustomReminder c) => new()
+    {
+        Id = c.Id.ToString("D"), Title = c.Title, Icon = c.Icon,
+        Hint = c.Hint, CustomId = c.Id
+    };
+
     private DispatcherTimer? _autoHideTimer;
 
     // ---------- actions ----------
-    private void Fire(ReminderKind k)
+    private void Fire(AlertItem alert)
     {
-        Stats.Record(k);
-        ActiveAlert = k;
+        Stats.Record(alert.Id);
+        ActiveAlert = alert;
         System.Media.SystemSounds.Exclamation.Play();
         // huỷ timer cũ nếu có (tránh leak khi nhiều reminder fire liên tiếp)
         _autoHideTimer?.Stop();
@@ -144,7 +176,7 @@ public class ReminderService
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            if (ActiveAlert == k)
+            if (ActiveAlert?.Id == alert.Id)
             {
                 ActiveAlert = null;
                 // cập nhật key + bắn Changed ngay, không đợi tick kế tiếp
@@ -158,29 +190,47 @@ public class ReminderService
         _lastCountdownKey = "";
     }
 
-    public void Acknowledge(ReminderKind k)
+    public void Acknowledge(string id)
     {
-        if (ActiveAlert == k) ActiveAlert = null;
-        Reschedule(k, DateTime.Now);
+        if (ActiveAlert?.Id == id) ActiveAlert = null;
+        Reschedule(id, DateTime.Now);
     }
 
-    public void Snooze(ReminderKind k)
+    public void Snooze(string id)
     {
-        if (ActiveAlert == k) ActiveAlert = null;
-        _snoozedUntil[k] = DateTime.Now.AddMinutes(Settings.SnoozeMinutes);
-        Reschedule(k, DateTime.Now);
+        if (ActiveAlert?.Id == id) ActiveAlert = null;
+        _snoozedUntil[id] = DateTime.Now.AddMinutes(Settings.SnoozeMinutes);
+        Reschedule(id, DateTime.Now);
     }
 
-    public void Skip(ReminderKind k)
+    public void Skip(string id)
     {
-        if (ActiveAlert == k) ActiveAlert = null;
-        if (k.IsPeriodic())
+        if (ActiveAlert?.Id == id) ActiveAlert = null;
+        if (FindCustom(id) is { } c)
         {
-            var interval = Math.Max(Interval(k), k.DefaultInterval());
-            var extra = Math.Min(interval * 2, 180);
-            _nextFire[k] = DateTime.Now.AddMinutes(extra);
+            if (c.IsDaily)
+            {
+                Reschedule(id, DateTime.Now.AddMinutes(1));
+            }
+            else
+            {
+                var extra = Math.Min(Math.Max(1, c.IntervalMinutes) * 2, 180);
+                _nextFire[id] = DateTime.Now.AddMinutes(extra);
+                _snoozedUntil[id] = null;
+            }
+            return;
         }
-        else Reschedule(k, DateTime.Now);
+        if (Enum.TryParse<ReminderKind>(id, out var k))
+        {
+            if (k.IsPeriodic())
+            {
+                var interval = Math.Max(Interval(k), k.DefaultInterval());
+                var extra = Math.Min(interval * 2, 180);
+                _nextFire[id] = DateTime.Now.AddMinutes(extra);
+                _snoozedUntil[id] = null;
+            }
+            else Reschedule(id, DateTime.Now);
+        }
     }
 
     private int Interval(ReminderKind k)
@@ -200,69 +250,143 @@ public class ReminderService
 
     public void UpdateSettings(AppSettings s)
     {
+        var old = Settings;
         Settings = s;
-        Store.SaveSettings(s);
-        RescheduleAll(DateTime.Now);
+        // ghi đồng bộ: sửa xong là chắc chắn đã xuống đĩa,
+        // không còn cảnh mở lại app thấy cài đặt cũ.
+        Store.SaveSettingsSync(s);
+        // Chỉ tính lại lịch khi cấu hình giờ nhắc đổi. Đổi tên nhắc hay
+        // snooze không được đẩy lùi countdown của các nhắc khác.
+        if (ScheduleChanged(old, s)) RescheduleAll(DateTime.Now);
         // đổi settings có thể không làm countdown key đổi (nhất là khi paused) — refresh ngay
         _lastCountdownKey = CountdownKey(DateTime.Now);
         Changed?.Invoke();
     }
 
-    // ---------- scheduling ----------
-    public void Reschedule(ReminderKind k, DateTime from)
+    private static bool ScheduleChanged(AppSettings a, AppSettings b)
     {
-        if (_snoozedUntil.TryGetValue(k, out var snoozed) && snoozed.HasValue && snoozed > from)
+        if (a.EyeInterval != b.EyeInterval
+            || a.WaterInterval != b.WaterInterval
+            || a.MoveInterval != b.MoveInterval
+            || a.LunchTime != b.LunchTime
+            || a.EndOfDayTime != b.EndOfDayTime) return true;
+        if (a.Enabled.Count != b.Enabled.Count) return true;
+        foreach (var (key, value) in a.Enabled)
+            if (!b.Enabled.TryGetValue(key, out var other) || other != value) return true;
+        if (a.CustomReminders.Count != b.CustomReminders.Count) return true;
+        for (var i = 0; i < a.CustomReminders.Count; i++)
         {
-            _nextFire[k] = snoozed;
-            _snoozedUntil[k] = null;
+            var x = a.CustomReminders[i];
+            var y = b.CustomReminders[i];
+            if (x.Id != y.Id
+                || x.Enabled != y.Enabled
+                || x.IsDaily != y.IsDaily
+                || x.IntervalMinutes != y.IntervalMinutes
+                || x.DailyTime != y.DailyTime) return true;
+        }
+        return false;
+    }
+
+    // ---------- scheduling ----------
+    private CustomReminder? FindCustom(string id) =>
+        Guid.TryParse(id, out var g)
+            ? Settings.CustomReminders.FirstOrDefault(c => c.Id == g)
+            : null;
+
+    public void Reschedule(string id, DateTime from)
+    {
+        if (_snoozedUntil.TryGetValue(id, out var snoozed) && snoozed.HasValue && snoozed > from)
+        {
+            _nextFire[id] = snoozed;
+            _snoozedUntil[id] = null;
             return;
         }
-        _snoozedUntil[k] = null;
+        _snoozedUntil[id] = null;
 
-        if (k.IsPeriodic())
+        if (FindCustom(id) is { } c)
         {
-            _nextFire[k] = from.AddMinutes(Interval(k));
+            if (c.IsDaily && TryParseHM(c.DailyTime, out var cmins))
+            {
+                var fire = from.Date.AddMinutes(cmins);
+                if (fire <= from) fire = fire.AddDays(1);
+                _nextFire[id] = fire;
+            }
+            else
+            {
+                _nextFire[id] = from.AddMinutes(Math.Max(1, c.IntervalMinutes));
+            }
+            return;
         }
-        else if (TryParseHM(Settings.TimeString(k), out var mins))
+
+        if (Enum.TryParse<ReminderKind>(id, out var k))
         {
-            var fire = from.Date.AddMinutes(mins);
-            if (fire <= from) fire = fire.AddDays(1);
-            _nextFire[k] = fire;
+            if (k.IsPeriodic())
+            {
+                _nextFire[id] = from.AddMinutes(Interval(k));
+            }
+            else if (TryParseHM(Settings.TimeString(k), out var mins))
+            {
+                var fire = from.Date.AddMinutes(mins);
+                if (fire <= from) fire = fire.AddDays(1);
+                _nextFire[id] = fire;
+            }
+            else _nextFire[id] = null;
         }
-        else _nextFire[k] = null;
     }
 
     public void RescheduleAll(DateTime from)
     {
-        foreach (var k in Enum.GetValues<ReminderKind>()) Reschedule(k, from);
+        foreach (var k in Enum.GetValues<ReminderKind>()) Reschedule(k.Key(), from);
+
+        // xoá lịch của custom reminder đã bị xoá khỏi settings
+        var live = Settings.CustomReminders.Select(c => c.Id.ToString("D")).ToHashSet();
+        var stale = _nextFire.Keys
+            .Where(id => !live.Contains(id) && !Enum.TryParse<ReminderKind>(id, out _))
+            .ToList();
+        foreach (var id in stale)
+        {
+            _nextFire.Remove(id);
+            _snoozedUntil.Remove(id);
+        }
+
+        foreach (var c in Settings.CustomReminders) Reschedule(c.Id.ToString("D"), from);
     }
 
     /// <summary>Reminder sẽ đến hạn sớm nhất.</summary>
-    public (ReminderKind Kind, DateTime At)? NextUpcoming()
+    public UpcomingReminder? NextUpcoming()
     {
-        (ReminderKind, DateTime)? best = null;
+        UpcomingReminder? best = null;
         foreach (var k in Enum.GetValues<ReminderKind>())
         {
             if (!Settings.IsEnabled(k)) continue;
-            if (!_nextFire.TryGetValue(k, out var d) || !d.HasValue || d <= DateTime.Now) continue;
-            if (best == null || d < best.Value.Item2) best = (k, d.Value);
+            var id = k.Key();
+            if (!_nextFire.TryGetValue(id, out var d) || !d.HasValue || d <= DateTime.Now) continue;
+            if (best == null || d.Value < best.At)
+                best = new UpcomingReminder(id, k.Title(), k.Icon(), d.Value);
+        }
+        foreach (var c in Settings.CustomReminders.Where(x => x.Enabled))
+        {
+            var id = c.Id.ToString("D");
+            if (!_nextFire.TryGetValue(id, out var d) || !d.HasValue || d <= DateTime.Now) continue;
+            if (best == null || d.Value < best.At)
+                best = new UpcomingReminder(id, c.Title, c.Icon, d.Value);
         }
         return best;
     }
 
-    public DateTime? NextFire(ReminderKind k) =>
-        _nextFire.TryGetValue(k, out var d) ? d : null;
+    public DateTime? NextFire(string id) =>
+        _nextFire.TryGetValue(id, out var d) ? d : null;
 
     /// Key đại diện trạng thái countdown — đổi mỗi giây khi đang đếm, không đổi khi paused/idle.
     public string CountdownKey(DateTime now)
     {
         if (IsPaused) return "paused";
         if (IsIdle)   return "idle";
-        if (ActiveAlert.HasValue) return $"alert:{ActiveAlert.Value}";
+        if (ActiveAlert != null) return $"alert:{ActiveAlert.Id}";
         var n = NextUpcoming();
-        if (!n.HasValue) return "ready";
-        var secs = (int)Math.Max(0, (n.Value.At - now).TotalSeconds);
-        return $"{n.Value.Kind}:{secs}";
+        if (n == null) return "ready";
+        var secs = (int)Math.Max(0, (n.At - now).TotalSeconds);
+        return $"{n.Id}:{secs}";
     }
 
     public static string Countdown(DateTime? d)

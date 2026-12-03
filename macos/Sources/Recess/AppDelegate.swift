@@ -6,8 +6,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var dashboard: DashboardWindow!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        engine.onAlert = { [weak self] kind in
-            self?.handleAlert(kind)
+        engine.onAlert = { [weak self] alert in
+            self?.handleAlert(alert)
         }
         engine.onTick = { [weak self] in
             self?.statusItem?.refreshCountdown()
@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.settings.save()
     }
 
-    private func handleAlert(_ kind: ReminderKind) {
+    private func handleAlert(_ alert: AlertItem) {
         // popover và dashboard tự cập nhật qua @Published của engine
         statusItem?.refreshCountdown()
     }

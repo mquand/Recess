@@ -30,6 +30,7 @@ handles the remembering.
 - **Stand up / walk breaks** (default every 60 min)
 - **Lunch reminder** at a fixed time you choose (default 12:00)
 - **End-of-day reminder** to wrap up and log off (default 18:00)
+- **Custom reminders**: add your own, either every N minutes or at a fixed daily time
 - **Idle-aware**: automatically pauses when you're away so it never nags
 - Every reminder has **Done / Snooze / Skip**
 - **Daily dashboard**: reminders fired, water glasses, sitting time
@@ -40,8 +41,11 @@ handles the remembering.
 
 On macOS, Recess lives in the **menu bar**: the icon shows a live countdown
 to your next break, and clicking it opens the popover with all reminders.
-The Windows version adds a small black pill at the top-center of the screen,
-which expands into an action panel when a reminder fires.
+On Windows the same information is in the tray icon and dashboard. A black
+countdown pill at the top-center of the screen is optional and off by default;
+enable it in Settings if you want it always visible. With the pill off, each
+reminder still raises a tray notification; turn the pill on to also get the
+Done / Snooze / Skip panel in the pill.
 
 ## Download
 
@@ -67,7 +71,7 @@ Grab the latest build from [Releases](../../releases):
 
 ```bash
 cd macos
-./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.2.5
+./scripts/build-app.sh                 # optional version arg: ./scripts/build-app.sh 0.3.0
 open build/Recess.app
 ```
 

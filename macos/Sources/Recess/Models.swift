@@ -53,6 +53,35 @@ enum ReminderKind: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - Cài đặt
 
+/// Nhắc do người dùng tự tạo: lặp theo số phút hoặc một giờ cố định trong ngày.
+struct CustomReminder: Codable, Identifiable, Equatable {
+    var id: UUID = UUID()
+    var title: String = "Nhắc mới"
+    var enabled: Bool = true
+    var isDaily: Bool = false
+    var intervalMinutes: Int = 30
+    var dailyTime: String = "09:00"
+
+    var icon: String { "bell.fill" }
+    var hint: String { "Đến giờ nhắc — nghỉ một chút rồi làm tiếp." }
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, enabled, isDaily, intervalMinutes, dailyTime
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? "Nhắc mới"
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+        isDaily = try c.decodeIfPresent(Bool.self, forKey: .isDaily) ?? false
+        intervalMinutes = try c.decodeIfPresent(Int.self, forKey: .intervalMinutes) ?? 30
+        dailyTime = try c.decodeIfPresent(String.self, forKey: .dailyTime) ?? "09:00"
+    }
+}
+
 struct AppSettings: Codable {
     // chu kỳ (phút) cho loại lặp
     var eyeInterval: Int = 20
@@ -66,6 +95,32 @@ struct AppSettings: Codable {
     var pauseWhenIdle: Bool = true             // tạm dừng khi user idle
     var idleThresholdSec: Int = 300            // idle > 5 phút thì pause
     var snoozeMinutes: Int = 5                 // snooze mặc định
+    var customReminders: [CustomReminder] = [] // nhắc tự định nghĩa
+
+    init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case eyeInterval, waterInterval, moveInterval
+        case lunchTime, endOfDayTime
+        case enabled, pauseWhenIdle, idleThresholdSec, snoozeMinutes
+        case customReminders
+    }
+
+    /// Decode chịu lỗi: file cũ thiếu khoá mới thì dùng mặc định thay vì
+    /// ném lỗi và reset toàn bộ cài đặt.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        eyeInterval = try c.decodeIfPresent(Int.self, forKey: .eyeInterval) ?? 20
+        waterInterval = try c.decodeIfPresent(Int.self, forKey: .waterInterval) ?? 45
+        moveInterval = try c.decodeIfPresent(Int.self, forKey: .moveInterval) ?? 60
+        lunchTime = try c.decodeIfPresent(String.self, forKey: .lunchTime) ?? "12:00"
+        endOfDayTime = try c.decodeIfPresent(String.self, forKey: .endOfDayTime) ?? "18:00"
+        enabled = try c.decodeIfPresent([String: Bool].self, forKey: .enabled) ?? [:]
+        pauseWhenIdle = try c.decodeIfPresent(Bool.self, forKey: .pauseWhenIdle) ?? true
+        idleThresholdSec = try c.decodeIfPresent(Int.self, forKey: .idleThresholdSec) ?? 300
+        snoozeMinutes = try c.decodeIfPresent(Int.self, forKey: .snoozeMinutes) ?? 5
+        customReminders = try c.decodeIfPresent([CustomReminder].self, forKey: .customReminders) ?? []
+    }
 
     func isEnabled(_ k: ReminderKind) -> Bool {
         enabled[k.rawValue] ?? true
@@ -114,7 +169,9 @@ struct AppSettings: Codable {
     }
 
     func save() {
-        try? JSONEncoder().encode(self).write(to: SettingsStore.settingsURL)
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        // ghi atomic: app thoát giữa chừng không để lại JSON dở dang
+        try? data.write(to: SettingsStore.settingsURL, options: .atomic)
     }
 }
 
@@ -144,9 +201,13 @@ struct DayStats: Codable {
     }
 
     mutating func record(_ k: ReminderKind) {
-        counts[k.rawValue, default: 0] += 1
+        record(id: k.rawValue)
         if k == .water { waterGlasses += 1 }
-        // không save ở đây — Engine throttle save mỗi 30s qua tickCount
+    }
+
+    /// Dùng cho cả nhắc tự định nghĩa (id là UUID string).
+    mutating func record(id: String) {
+        counts[id, default: 0] += 1
     }
 }
 
