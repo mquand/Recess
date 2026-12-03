@@ -8,7 +8,7 @@ It runs quietly in the background and nudges you to rest your eyes, drink
 water, stand up, eat lunch, and actually clock out at the end of the day.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS">
   <img src="https://img.shields.io/badge/Windows-10%2F11-0078D6?logo=windows" alt="Windows">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
 </p>
@@ -49,7 +49,7 @@ Grab the latest build from [Releases](../../releases):
 
 | File | Platform |
 |---|---|
-| `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 14+ (Apple Silicon & Intel) |
+| `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 13+ (Apple Silicon & Intel) |
 | `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
 **macOS first launch** — the app is unsigned, so Gatekeeper will warn you:
@@ -115,15 +115,6 @@ dotnet publish -c Release -r win-x64 --self-contained
   self-contained `RecessWin.exe` → `.zip` (windows-latest), then publishes
   a **GitHub Release** with all assets.
 - **Manual run**: Actions → "Build & Release" → Run workflow (artifacts only).
-
-## Roadmap / limitations (v0.1.x)
-
-- [ ] Native OS notifications (UNUserNotificationCenter / Windows toast)
-- [ ] Fullscreen break overlay (forced pause like Stretchly)
-- [ ] Custom sound per reminder type
-- [ ] Long-term stats (weekly/monthly charts)
-- [ ] True auto-update (Sparkle on macOS, Velopack/Squirrel on Windows)
-- [ ] Settings sync across devices
 
 ## License
 

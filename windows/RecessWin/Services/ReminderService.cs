@@ -22,7 +22,10 @@ public class ReminderService
     private readonly Dictionary<ReminderKind, DateTime?> _nextFire = new();
     private readonly Dictionary<ReminderKind, DateTime?> _snoozedUntil = new();
     private DateTime? _sittingAnchor;
+    private DateTime? _lastTick;
     private readonly DispatcherTimer _timer;
+    private int _tickCount;
+    private string _lastCountdownKey = "";
 
     public ReminderService()
     {
@@ -38,47 +41,73 @@ public class ReminderService
     [StructLayout(LayoutKind.Sequential)]
     private struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
-    [DllImport("kernel32.dll")] private static extern uint GetTickCount();
+    // GetTickCount64 tránh overflow sau ~49 ngày uptime so với GetTickCount 32-bit
+    [DllImport("kernel32.dll")] private static extern ulong GetTickCount64();
 
     private int IdleSeconds()
     {
         var lii = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf<LASTINPUTINFO>() };
         if (!GetLastInputInfo(ref lii)) return 0;
-        return unchecked((int)(GetTickCount() - lii.dwTime)) / 1000;
+        // GetLastInputInfo trả dwTime dạng 32-bit tick, dùng modulo để so với GetTickCount64
+        var now64 = GetTickCount64();
+        var elapsed = (now64 - lii.dwTime) & 0xFFFFFFFF; // xử lý wrap 32-bit
+        return (int)(elapsed / 1000);
     }
 
     // ---------- main loop ----------
     private void Tick()
     {
         var now = DateTime.Now;
+        // gap giữa 2 tick: máy vừa sleep/wake thì khoảng thời gian đó không phải thời gian ngồi
+        var gap = _lastTick.HasValue ? (now - _lastTick.Value).TotalSeconds : 0;
+        _lastTick = now;
+        var didWake = gap > 5;
+        _tickCount++;
+
+        // idle state — cập nhật trước để phút ngồi không tính khoảng thời gian vừa idle
+        var wasIdle = IsIdle;
+        IsIdle = Settings.PauseWhenIdle && IdleSeconds() > Settings.IdleThresholdSec;
+        // vừa quay lại sau khi vắng: tính lại lịch thay vì dồn fire các nhắc đã quá hạn
+        if (wasIdle && !IsIdle) RescheduleAll(now);
 
         // tích lũy thời gian ngồi
         if (!IsPaused && !IsIdle && !IsAFK(now))
         {
+            if (didWake) _sittingAnchor = null;
             _sittingAnchor ??= now;
             var elapsedMin = (int)(now - _sittingAnchor.Value).TotalMinutes;
             if (elapsedMin >= 1)
             {
                 Stats.SittingMinutes += elapsedMin;
-                _sittingAnchor = now;
-                Store.SaveStats(Stats);
+                _sittingAnchor = _sittingAnchor.Value.AddMinutes(elapsedMin); // dịch anchor đúng cách
             }
         }
         else _sittingAnchor = null;
 
-        IsIdle = Settings.PauseWhenIdle && IdleSeconds() > Settings.IdleThresholdSec;
+        // persist stats mỗi 30s thay vì mỗi giây
+        if (_tickCount % 30 == 0) Store.SaveStats(Stats);
 
-        foreach (var k in Enum.GetValues<ReminderKind>())
+        // không fire khi đang tạm dừng hoặc user vắng mặt
+        if (!IsPaused && !IsIdle)
         {
-            if (!Settings.IsEnabled(k)) continue;
-            if (_nextFire.TryGetValue(k, out var fire) && fire.HasValue && now >= fire.Value)
+            foreach (var k in Enum.GetValues<ReminderKind>())
             {
-                Fire(k);
-                Reschedule(k, now);
+                if (!Settings.IsEnabled(k)) continue;
+                if (_nextFire.TryGetValue(k, out var fire) && fire.HasValue && now >= fire.Value)
+                {
+                    Fire(k);
+                    Reschedule(k, now);
+                }
             }
         }
 
-        Changed?.Invoke();
+        // throttle Changed event: chỉ bắn khi countdown key thực sự đổi (tránh WPF layout mỗi giây khi paused)
+        var key = CountdownKey(now);
+        if (key != _lastCountdownKey)
+        {
+            _lastCountdownKey = key;
+            Changed?.Invoke();
+        }
     }
 
     private bool IsAFK(DateTime now)
@@ -101,16 +130,32 @@ public class ReminderService
         return true;
     }
 
+    private DispatcherTimer? _autoHideTimer;
+
     // ---------- actions ----------
     private void Fire(ReminderKind k)
     {
         Stats.Record(k);
         ActiveAlert = k;
         System.Media.SystemSounds.Exclamation.Play();
-        // tự tắt sau 15s
+        // huỷ timer cũ nếu có (tránh leak khi nhiều reminder fire liên tiếp)
+        _autoHideTimer?.Stop();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-        timer.Tick += (_, _) => { timer.Stop(); if (ActiveAlert == k) ActiveAlert = null; };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (ActiveAlert == k)
+            {
+                ActiveAlert = null;
+                // cập nhật key + bắn Changed ngay, không đợi tick kế tiếp
+                _lastCountdownKey = CountdownKey(DateTime.Now);
+                Changed?.Invoke();
+            }
+        };
+        _autoHideTimer = timer;
         timer.Start();
+        // alert luôn trigger Changed ngay lập tức, không chờ throttle
+        _lastCountdownKey = "";
     }
 
     public void Acknowledge(ReminderKind k)
@@ -148,6 +193,9 @@ public class ReminderService
     {
         IsPaused = !IsPaused;
         if (!IsPaused) RescheduleAll(DateTime.Now);
+        // paused/resumed làm đổi countdown key — bắn Changed ngay để UI không đợi tick
+        _lastCountdownKey = CountdownKey(DateTime.Now);
+        Changed?.Invoke();
     }
 
     public void UpdateSettings(AppSettings s)
@@ -155,6 +203,9 @@ public class ReminderService
         Settings = s;
         Store.SaveSettings(s);
         RescheduleAll(DateTime.Now);
+        // đổi settings có thể không làm countdown key đổi (nhất là khi paused) — refresh ngay
+        _lastCountdownKey = CountdownKey(DateTime.Now);
+        Changed?.Invoke();
     }
 
     // ---------- scheduling ----------
@@ -201,6 +252,18 @@ public class ReminderService
 
     public DateTime? NextFire(ReminderKind k) =>
         _nextFire.TryGetValue(k, out var d) ? d : null;
+
+    /// Key đại diện trạng thái countdown — đổi mỗi giây khi đang đếm, không đổi khi paused/idle.
+    public string CountdownKey(DateTime now)
+    {
+        if (IsPaused) return "paused";
+        if (IsIdle)   return "idle";
+        if (ActiveAlert.HasValue) return $"alert:{ActiveAlert.Value}";
+        var n = NextUpcoming();
+        if (!n.HasValue) return "ready";
+        var secs = (int)Math.Max(0, (n.Value.At - now).TotalSeconds);
+        return $"{n.Value.Kind}:{secs}";
+    }
 
     public static string Countdown(DateTime? d)
     {

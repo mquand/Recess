@@ -115,7 +115,7 @@ public class DayStats
         var key = k.Key();
         Counts[key] = Counts.GetValueOrDefault(key) + 1;
         if (k == ReminderKind.Water) WaterGlasses++;
-        Store.SaveStats(this);
+        // không gọi SaveStats ở đây — ReminderService throttle save mỗi 30s
     }
 }
 
@@ -127,6 +127,32 @@ public static class Store
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
+    // Hàng đợi ghi tuần tự cho từng file: tránh 2 lần ghi chồng nhau làm hỏng JSON.
+    private static Task _settingsWriteChain = Task.CompletedTask;
+    private static Task _statsWriteChain = Task.CompletedTask;
+
+    // Ghi qua file tạm rồi move đè: process chết giữa chừng cũng không để lại file JSON dở dang.
+    private static readonly object WriteLock = new();
+
+    private static void WriteJsonAtomic(string fileName, string json)
+    {
+        lock (WriteLock)
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                var path = Path.Combine(Dir, fileName);
+                var tmp = path + ".tmp";
+                File.WriteAllText(tmp, json);
+                File.Move(tmp, path, overwrite: true);
+            }
+            catch
+            {
+                // lỗi ghi (đĩa đầy, file bị khoá...) không được làm chết app
+            }
+        }
+    }
+
     public static AppSettings LoadSettings()
     {
         var p = Path.Combine(Dir, "settings.json");
@@ -136,8 +162,16 @@ public static class Store
 
     public static void SaveSettings(AppSettings s)
     {
-        Directory.CreateDirectory(Dir);
-        File.WriteAllText(Path.Combine(Dir, "settings.json"), JsonSerializer.Serialize(s, Json));
+        var json = JsonSerializer.Serialize(s, Json);
+        _settingsWriteChain = _settingsWriteChain.ContinueWith(
+            _ => WriteJsonAtomic("settings.json", json), TaskScheduler.Default);
+    }
+
+    // Lưu settings đồng bộ — dùng khi app thoát để chắc chắn ghi xong trước khi process exit
+    public static void SaveSettingsSync(AppSettings s)
+    {
+        try { _settingsWriteChain.Wait(TimeSpan.FromSeconds(2)); } catch { }
+        WriteJsonAtomic("settings.json", JsonSerializer.Serialize(s, Json));
     }
 
     public static DayStats? LoadStats()
@@ -147,9 +181,18 @@ public static class Store
         catch { return null; }
     }
 
+    // Xếp hàng ghi stats trên background thread — gọi thường xuyên (mỗi 30s) nên không block UI
     public static void SaveStats(DayStats s)
     {
-        Directory.CreateDirectory(Dir);
-        File.WriteAllText(Path.Combine(Dir, "stats.json"), JsonSerializer.Serialize(s, Json));
+        var json = JsonSerializer.Serialize(s, Json);
+        _statsWriteChain = _statsWriteChain.ContinueWith(
+            _ => WriteJsonAtomic("stats.json", json), TaskScheduler.Default);
+    }
+
+    // Lưu stats đồng bộ — dùng khi app thoát, chờ các lần ghi đang xếp hàng xong trước
+    public static void SaveStatsSync(DayStats s)
+    {
+        try { _statsWriteChain.Wait(TimeSpan.FromSeconds(2)); } catch { }
+        WriteJsonAtomic("stats.json", JsonSerializer.Serialize(s, Json));
     }
 }

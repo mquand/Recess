@@ -9,6 +9,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let item: NSStatusItem
     private let popover = NSPopover()
     private weak var appDelegate: AppDelegate?
+    private var lastCountdownKey = ""   // throttle: chỉ set button.title khi content đổi
 
     init(engine: ReminderEngine) {
         self.engine = engine
@@ -41,6 +42,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// cập nhật text countdown trên menu bar icon — gọi mỗi tick
     func refreshCountdown() {
         guard let button = item.button else { return }
+        // tránh set title (và invalidate layout) khi nội dung không đổi
+        let key = engine.countdownKey()
+        guard key != lastCountdownKey else { return }
+        lastCountdownKey = key
+
         let title: String
         if engine.isPaused {
             title = " ⏸"
@@ -126,11 +132,8 @@ final class NotchPill: NSObject {
         shrink()
     }
 
-    /// gọi mỗi giây — cập nhật countdown bên trong SwiftUI view qua engine.onTick
-    func refresh() {
-        guard panel.isVisible, alertKind == nil else { return }
-        // SwiftUI view tự đọc engine qua @ObservedObject? engine là ObservableObject -> tự update.
-    }
+    /// gọi mỗi giây — SwiftUI view tự re-render qua @ObservedObject engine, không cần làm gì thêm
+    func refresh() { /* no-op: NotchPillView observes engine directly */ }
 
     private func expand() {
         let target = NSSize(width: 320, height: 150)

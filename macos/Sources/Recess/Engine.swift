@@ -27,8 +27,10 @@ final class ReminderEngine: ObservableObject {
     var onTick: (() -> Void)?
 
     private var timer: Timer?
-    private var sittingAnchor: Date?
+    private var sittingAnchor: TimeInterval?   // giây uptime (không tính lúc máy sleep)
     private var tickCount = 0
+    // cache giá trị countdown cuối để tránh cập nhật UI khi không có gì đổi
+    private var lastCountdownKey: String = ""
 
     init() {
         settings = AppSettings.load()
@@ -47,16 +49,34 @@ final class ReminderEngine: ObservableObject {
         Int(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null))
     }
 
+    /// Giây hệ thống đã thức — không tăng trong lúc máy sleep, dùng để đo phút ngồi.
+    private func awakeSeconds() -> TimeInterval {
+        TimeInterval(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1_000_000_000
+    }
+
     private func tick() {
         let now = Date()
 
+        // idle state — cập nhật trước để phút ngồi không tính khoảng thời gian vừa idle
+        let idle = settings.pauseWhenIdle && idleSeconds() > settings.idleThresholdSec
+        if idle != isIdle {
+            isIdle = idle
+            // vừa quay lại sau khi vắng: tính lại lịch thay vì dồn fire các nhắc đã quá hạn
+            if !idle { rescheduleAll(from: now) }
+        }
+
         // cập nhật "đang ngồi" — chỉ tính khi không idle và app đang chạy giờ làm
         if !isPaused && !isIdle && !isAFK(now) {
-            if sittingAnchor == nil { sittingAnchor = now }
-            let elapsed = Int(now.timeIntervalSince(sittingAnchor!))
-            let prev = stats.sittingMinutes
-            stats.sittingMinutes = prev + elapsed / 60
-            if elapsed >= 60 { sittingAnchor = now.addingTimeInterval(-Double(elapsed % 60)) }
+            let up = awakeSeconds()
+            if sittingAnchor == nil { sittingAnchor = up }
+            // Tính elapsed trên đồng hồ uptime: máy sleep bao lâu cũng không bị cộng vào
+            let elapsed = up - sittingAnchor!
+            if elapsed >= 60 {
+                let fullMinutes = Int(elapsed / 60)
+                stats.sittingMinutes += fullMinutes
+                // dịch anchor tiến theo số phút đã tính để tránh double-count
+                sittingAnchor = sittingAnchor! + Double(fullMinutes) * 60
+            }
         } else {
             sittingAnchor = nil
         }
@@ -64,19 +84,33 @@ final class ReminderEngine: ObservableObject {
         tickCount += 1
         if tickCount % 30 == 0 { stats.save() }
 
-        // idle state
-        let idle = settings.pauseWhenIdle && idleSeconds() > settings.idleThresholdSec
-        if idle != isIdle { isIdle = idle }
-
-        // fire các reminder đến hạn
-        for k in ReminderKind.allCases where settings.isEnabled(k) {
-            guard let fire = states[k]?.nextFire, now >= fire else { continue }
-            fireAlert(k)
-            reschedule(k, from: now)
+        // fire các reminder đến hạn — không fire khi đang tạm dừng hoặc user vắng mặt
+        if !isPaused && !isIdle {
+            for k in ReminderKind.allCases where settings.isEnabled(k) {
+                guard let fire = states[k]?.nextFire, now >= fire else { continue }
+                fireAlert(k)
+                reschedule(k, from: now)
+            }
         }
 
-        heartbeat = now
-        onTick?()
+        // throttle onTick: chỉ gọi khi countdown key đổi (tránh re-render UI mỗi giây khi paused)
+        let key = countdownKey(now: now)
+        if key != lastCountdownKey {
+            lastCountdownKey = key
+            heartbeat = now
+            onTick?()
+        }
+    }
+
+    /// Trả về key string đại diện trạng thái countdown — chỉ đổi khi giây thay đổi.
+    /// UI dùng để tránh update layout khi không cần thiết. Truyền `now` của tick để key
+    /// và giá trị countdown hiển thị luôn tính trên cùng một mốc thời gian.
+    func countdownKey(now: Date = Date()) -> String {
+        if isPaused { return "paused" }
+        if isIdle   { return "idle" }
+        guard let next = nextUpcoming() else { return "ready" }
+        let secs = max(0, Int(next.date.timeIntervalSince(now)))
+        return "\(next.kind.rawValue):\(secs)"
     }
 
     private func isAFK(_ now: Date) -> Bool {
@@ -97,6 +131,8 @@ final class ReminderEngine: ObservableObject {
         activeAlert = k
         NSSound(named: "Glass")?.play()
         onAlert?(k)
+        // reset countdown key để UI update ngay dù throttle
+        lastCountdownKey = ""
         // tự tắt activeAlert sau 12s nếu UI không xử lý
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
             if self?.activeAlert == k { self?.activeAlert = nil }
@@ -123,6 +159,7 @@ final class ReminderEngine: ObservableObject {
         if let interval = intervalMinutes(for: k) {
             let extra = min(interval * 2, 180)
             states[k]?.nextFire = Date().addingTimeInterval(Double(extra) * 60)
+            states[k]?.snoozedUntil = nil
         } else {
             reschedule(k, from: Date())
         }

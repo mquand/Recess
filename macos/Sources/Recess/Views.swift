@@ -289,6 +289,10 @@ struct DashboardView: View {
     }
 
     // bindings chỉnh settingsDraft
+    private static let timeFmt: DateFormatter = {
+        let f = DateFormatter(); f.dateFormat = "HH:mm"; return f
+    }()
+
     private func bindingForEnabled(_ k: ReminderKind) -> Binding<Bool> {
         Binding(
             get: { settingsDraft.isEnabled(k) },
@@ -304,12 +308,10 @@ struct DashboardView: View {
     private func bindingForTime(_ k: ReminderKind) -> Binding<Date> {
         Binding(
             get: {
-                let f = DateFormatter(); f.dateFormat = "HH:mm"
-                return f.date(from: settingsDraft.timeString(for: k)) ?? Date()
+                DashboardView.timeFmt.date(from: settingsDraft.timeString(for: k)) ?? Date()
             },
             set: { d in
-                let f = DateFormatter(); f.dateFormat = "HH:mm"
-                settingsDraft.setTimeString(k, f.string(from: d))
+                settingsDraft.setTimeString(k, DashboardView.timeFmt.string(from: d))
             }
         )
     }

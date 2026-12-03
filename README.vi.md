@@ -8,7 +8,7 @@ ngồi máy 8-10 tiếng. App chạy nền trong yên lặng và nhắc bạn ng
 nước, đứng dậy, ăn trưa đúng giờ, và tan làm đúng lúc.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-black?logo=apple" alt="macOS">
+  <img src="https://img.shields.io/badge/macOS-13%2B-black?logo=apple" alt="macOS">
   <img src="https://img.shields.io/badge/Windows-10%2F11-0078D6?logo=windows" alt="Windows">
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
 </p>
@@ -48,7 +48,7 @@ Vào [Releases](../../releases) — mỗi tag `v*` có sẵn:
 
 | File | Nền tảng |
 |---|---|
-| `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 14+ (Apple Silicon & Intel) |
+| `Recess-vX.Y.Z-macos.dmg` / `.zip` | macOS 13+ (Apple Silicon & Intel) |
 | `Recess-vX.Y.Z-windows.zip` | Windows 10/11 64-bit, self-contained |
 
 **macOS lần đầu mở**: app chưa ký nên Gatekeeper sẽ cảnh báo:
@@ -115,15 +115,6 @@ dotnet publish -c Release -r win-x64 --self-contained
   **GitHub Release** kèm tất cả file.
 - **Chạy tay**: tab Actions → "Build & Release" → Run workflow
   (chỉ upload artifact, không tạo release).
-
-## Giới hạn hiện tại (v0.1.x)
-
-- [ ] Thông báo hệ thống native (UNUserNotificationCenter / Windows toast)
-- [ ] Fullscreen break overlay bắt buộc nghỉ (kiểu Stretchly)
-- [ ] Âm thanh tùy chọn theo loại nhắc
-- [ ] Thống kê dài hạn (biểu đồ tuần/tháng)
-- [ ] Auto-update thật (Sparkle trên macOS, Velopack/Squirrel trên Windows)
-- [ ] Sync cài đặt đa thiết bị
 
 ## License
 

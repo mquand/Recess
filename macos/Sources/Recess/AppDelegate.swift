@@ -65,11 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func togglePill() {
-        if engine.settings.showNotchPill {
-            engine.settings.showNotchPill = false
-        } else {
-            engine.settings.showNotchPill = true
-        }
+        engine.settings.showNotchPill.toggle()
         engine.settings.save()
         pill?.applyVisibility()
     }

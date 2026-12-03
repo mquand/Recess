@@ -101,7 +101,11 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (_svc != null) Store.SaveSettings(_svc.Settings);
+        if (_svc != null)
+        {
+            Store.SaveSettingsSync(_svc.Settings);
+            Store.SaveStatsSync(_svc.Stats);  // đảm bảo ghi xong trước khi process exit
+        }
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         base.OnExit(e);
     }

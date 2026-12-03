@@ -5,14 +5,23 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 APP_NAME="Recess"
-VERSION="${1:-0.1.0}"
+VERSION="${1:-0.2.0}"
 APP_BUNDLE="build/$APP_NAME.app"
 SRC="Sources/Recess"
 
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "Resources/$APP_NAME.icns" "$APP_BUNDLE/Contents/Resources/"
 
-swiftc -O -o "$APP_BUNDLE/Contents/MacOS/$APP_NAME" \
+# Detect arch và set đúng deployment target để app chạy được trên macOS 13+
+ARCH=$(uname -m)
+if [ "$ARCH" = "arm64" ]; then
+    TARGET="arm64-apple-macos13.0"
+else
+    TARGET="x86_64-apple-macos13.0"
+fi
+
+swiftc -O -target "$TARGET" \
+    -o "$APP_BUNDLE/Contents/MacOS/$APP_NAME" \
     "$SRC"/*.swift \
     -framework SwiftUI -framework AppKit -framework CoreGraphics -framework QuartzCore
 chmod +x "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
@@ -31,7 +40,7 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>CFBundleVersion</key><string>1</string>
     <key>CFBundleIconFile</key><string>Recess</string>
     <key>CFBundleIconName</key><string>Recess</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>

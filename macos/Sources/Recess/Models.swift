@@ -147,7 +147,7 @@ struct DayStats: Codable {
     mutating func record(_ k: ReminderKind) {
         counts[k.rawValue, default: 0] += 1
         if k == .water { waterGlasses += 1 }
-        save()
+        // không save ở đây — Engine throttle save mỗi 30s qua tickCount
     }
 }
 
