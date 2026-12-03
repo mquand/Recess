@@ -65,7 +65,14 @@ public partial class PillWindow : Window
         }
         else
         {
-            RefreshCountdown();
+            var next = _svc.NextUpcoming();
+            string text;
+            if (_svc.IsPaused) text = "⏸ Tạm dừng";
+            else if (_svc.IsIdle) text = "💤 Idle";
+            else if (next.HasValue)
+                text = $"{next.Value.Kind.Icon()} {next.Value.Kind.Title()} · {ReminderService.Countdown(next.Value.At)}";
+            else text = "Sẵn sàng";
+            if (CountdownText.Text != text) CountdownText.Text = text;  // tránh invalidate layout mỗi giây
         }
     }
 

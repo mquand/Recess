@@ -2,9 +2,9 @@ import SwiftUI
 
 // MARK: - Helper
 
-func countdownString(to date: Date?) -> String {
+func countdownString(to date: Date?, now: Date = Date()) -> String {
     guard let d = date else { return "--:--" }
-    let s = max(0, Int(d.timeIntervalSinceNow))
+    let s = max(0, Int(d.timeIntervalSince(now)))
     if s >= 3600 { return String(format: "%d:%02d:%02d", s/3600, (s%3600)/60, s%60) }
     return String(format: "%d:%02d", s/60, s%60)
 }
@@ -42,7 +42,7 @@ struct PopoverView: View {
                 } else if engine.isIdle {
                     Text("Đang idle — đã tạm dừng nhắc").font(.caption).foregroundStyle(.secondary)
                 } else if let next = engine.nextUpcoming() {
-                    Text("Tiếp theo: \(next.kind.title) sau \(countdownString(to: next.date))")
+                    Text("Tiếp theo: \(next.kind.title) sau \(countdownString(to: next.date, now: engine.heartbeat))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -91,7 +91,7 @@ struct PopoverView: View {
                     Text(k.title)
                     Spacer()
                     if let d = engine.states[k]?.nextFire {
-                        Text(countdownString(to: d))
+                        Text(countdownString(to: d, now: engine.heartbeat))
                             .font(.callout.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -147,7 +147,7 @@ struct NotchPillView: View {
             } else if engine.isIdle {
                 Text("Idle").font(.caption)
             } else if let next = engine.nextUpcoming() {
-                Text("\(next.kind.title) · \(countdownString(to: next.date))")
+                Text("\(next.kind.title) · \(countdownString(to: next.date, now: engine.heartbeat))")
                     .font(.caption.monospacedDigit())
             } else {
                 Text("Sẵn sàng").font(.caption)

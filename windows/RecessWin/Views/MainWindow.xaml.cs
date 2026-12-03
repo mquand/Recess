@@ -23,6 +23,7 @@ public partial class MainWindow : Window
         Show();
         WindowState = WindowState.Normal;
         Activate();
+        RefreshStats();   // window ẩn thì Changed vẫn bắn mỗi giây — refresh lại khi mở
     }
 
     private void LoadSettingsToUi()
@@ -70,6 +71,7 @@ public partial class MainWindow : Window
 
     private void RefreshStats()
     {
+        if (!IsVisible) return;   // tránh set Text mỗi giây khi dashboard đang ẩn
         var st = _svc.Stats;
         StatEye.Text = (st.Counts.GetValueOrDefault(ReminderKind.Eye.Key())).ToString();
         StatWater.Text = $"{st.WaterGlasses} ly";

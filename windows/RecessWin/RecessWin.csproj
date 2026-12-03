@@ -10,7 +10,7 @@
     <AssemblyName>RecessWin</AssemblyName>
     <RootNamespace>RecessWin</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>Recess.ico</ApplicationIcon>
     <Version>0.1.0</Version>
   </PropertyGroup>
 

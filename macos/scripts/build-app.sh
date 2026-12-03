@@ -10,6 +10,7 @@ APP_BUNDLE="build/$APP_NAME.app"
 SRC="Sources/Recess"
 
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+cp "Resources/$APP_NAME.icns" "$APP_BUNDLE/Contents/Resources/"
 
 swiftc -O -o "$APP_BUNDLE/Contents/MacOS/$APP_NAME" \
     "$SRC"/*.swift \
@@ -28,6 +29,8 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleIconFile</key><string>Recess</string>
+    <key>CFBundleIconName</key><string>Recess</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>

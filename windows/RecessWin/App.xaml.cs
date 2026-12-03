@@ -79,14 +79,22 @@ public partial class App : System.Windows.Application
             _pauseItem.Text = _svc?.IsPaused == true ? "Tiếp tục" : "Tạm dừng";
     }
 
+    private string _lastTrayText = "";
+
     private void UpdateTrayTooltip()
     {
         if (_tray == null || _svc == null) return;
         var next = _svc.NextUpcoming();
-        _tray.Text = _svc.IsPaused ? "Recess — Tạm dừng"
+        var text = _svc.IsPaused ? "Recess — Tạm dừng"
             : next.HasValue
                 ? $"Recess — {next.Value.Kind.Title()} sau {ReminderService.Countdown(next.Value.At)}"
                 : "Recess";
+        // throttle: chỉ set Text khi nội dung đổi (NotifyIcon.Text gọi win32 mỗi lần set)
+        if (text != _lastTrayText)
+        {
+            _lastTrayText = text;
+            _tray.Text = text;
+        }
         if (_pauseItem != null)
             _pauseItem.Text = _svc.IsPaused ? "Tiếp tục" : "Tạm dừng";
     }

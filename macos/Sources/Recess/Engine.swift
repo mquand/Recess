@@ -20,6 +20,7 @@ final class ReminderEngine: ObservableObject {
     @Published var isIdle = false
     @Published var isPaused = false      // user bấm Pause toàn bộ
     @Published var activeAlert: ReminderKind?  // loại đang hiện cảnh báo
+    @Published var heartbeat = Date()    // tick mỗi giây -> SwiftUI re-render countdown
 
     /// Gọi khi cần UI phản ứng (show popover / pill nở / kêu)
     var onAlert: ((ReminderKind) -> Void)?
@@ -37,6 +38,7 @@ final class ReminderEngine: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.tick()
         }
+        timer?.tolerance = 0.5   // cho phép hệ thống coalesce -> tiết kiệm pin
     }
 
     // MARK: idle detection (CGEventSource — không cần quyền đặc biệt để đọc)
@@ -73,6 +75,7 @@ final class ReminderEngine: ObservableObject {
             reschedule(k, from: now)
         }
 
+        heartbeat = now
         onTick?()
     }
 
